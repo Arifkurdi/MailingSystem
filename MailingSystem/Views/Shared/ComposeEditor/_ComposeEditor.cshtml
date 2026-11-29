@@ -1,5 +1,39 @@
+@{
+    var tableGroups = new (string Label, (string Command, string Label, string ShortLabel)[] Actions)[]
+    {
+        ("EditorTableRows", new[]
+        {
+            ("addRowAfter", "EditorAddRowBelow", "EditorTableInsert"),
+            ("deleteRow", "EditorDeleteRow", "EditorTableDelete"),
+        }),
+        ("EditorTableColumns", new[]
+        {
+            ("addColumnAfter", "EditorAddColumnAfter", "EditorTableInsert"),
+            ("deleteColumn", "EditorDeleteColumn", "EditorTableDelete"),
+        }),
+        ("EditorTableCells", new[]
+        {
+            ("mergeCells", "EditorMergeCells", "EditorTableMerge"),
+            ("splitCell", "EditorSplitCell", "EditorTableSplit"),
+        }),
+        ("EditorTable", new[]
+        {
+            ("toggleHeaderRow", "EditorToggleHeaderRow", "EditorTableHeaderRow"),
+            ("deleteTable", "EditorDeleteTable", "EditorTableDelete"),
+        }),
+    };
+}
+
 <div class="mail-editor" data-message-label="@Localizer["Message"]" data-placeholder="@Localizer["WriteMessagePlaceholder"]">
     <div class="mail-editor-toolbar" role="toolbar" aria-label="@Localizer["FormattingOptions"]">
+        <select class="mail-editor-block-style" aria-label="@Localizer["EditorTextStyle"]">
+            <option value="0">@Localizer["EditorParagraph"]</option>
+            @for (var level = 1; level <= 6; level++)
+            {
+                <option value="@level">@Localizer["EditorHeadingLevel", level]</option>
+            }
+        </select>
+
         <button type="button" data-editor-command="bold" title="@Localizer["Bold"]" aria-label="@Localizer["Bold"]">
             <i class="bi bi-type-bold"></i>
         </button>
@@ -12,6 +46,10 @@
             <i class="bi bi-type-underline"></i>
         </button>
 
+        <button type="button" data-editor-command="strike" title="@Localizer["EditorStrikethrough"]" aria-label="@Localizer["EditorStrikethrough"]">
+            <i class="bi bi-type-strikethrough"></i>
+        </button>
+
         <span class="toolbar-divider"></span>
 
         <button type="button" data-editor-command="bullet" title="@Localizer["BulletList"]" aria-label="@Localizer["BulletList"]">
@@ -20,6 +58,14 @@
 
         <button type="button" data-editor-command="ordered" title="@Localizer["NumberedList"]" aria-label="@Localizer["NumberedList"]">
             <i class="bi bi-list-ol"></i>
+        </button>
+
+        <button type="button" data-editor-command="quote" title="@Localizer["EditorBlockQuote"]" aria-label="@Localizer["EditorBlockQuote"]">
+            <i class="bi bi-blockquote-left"></i>
+        </button>
+
+        <button type="button" data-editor-command="rule" title="@Localizer["EditorHorizontalRule"]" aria-label="@Localizer["EditorHorizontalRule"]">
+            <i class="bi bi-hr"></i>
         </button>
 
         <span class="toolbar-divider"></span>
@@ -35,6 +81,40 @@
         <button type="button" data-editor-command="right" title="@Localizer["AlignRight"]" aria-label="@Localizer["AlignRight"]">
             <i class="bi bi-text-right"></i>
         </button>
+
+        <button type="button" data-editor-command="justify" title="@Localizer["EditorJustify"]" aria-label="@Localizer["EditorJustify"]">
+            <i class="bi bi-justify"></i>
+        </button>
+
+        <span class="toolbar-divider"></span>
+
+        <button type="button" data-editor-command="undo" title="@Localizer["EditorUndo"]" aria-label="@Localizer["EditorUndo"]">
+            <i class="bi bi-arrow-counterclockwise"></i>
+        </button>
+
+        <button type="button" data-editor-command="redo" title="@Localizer["EditorRedo"]" aria-label="@Localizer["EditorRedo"]">
+            <i class="bi bi-arrow-clockwise"></i>
+        </button>
+
+        <button type="button" data-editor-command="insertTable" title="@Localizer["EditorInsertTable"]" aria-label="@Localizer["EditorInsertTable"]">
+            <i class="bi bi-table"></i>
+        </button>
+    </div>
+
+    <div class="mail-editor-toolbar mail-editor-table-toolbar" role="group" aria-label="@Localizer["EditorTableEditing"]" hidden>
+        @foreach (var (groupLabel, actions) in tableGroups)
+        {
+            <div class="mail-editor-table-group" role="group" aria-label="@Localizer[groupLabel]">
+                <span class="mail-editor-table-group-label" aria-hidden="true">@Localizer[groupLabel]</span>
+                <div class="mail-editor-table-actions">
+                    @foreach (var (command, label, shortLabel) in actions)
+                    {
+                        <button type="button" data-editor-command="@command" title="@Localizer[label]"
+                                aria-label="@Localizer[label]">@Localizer[shortLabel]</button>
+                    }
+                </div>
+            </div>
+        }
     </div>
 
     <div class="mail-editor-content"></div>

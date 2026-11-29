@@ -204,4 +204,88 @@
   <data name="SelectCcRecipients" xml:space="preserve">
     <value>Add a copy recipient</value>
   </data>
+  <data name="EditorTextStyle" xml:space="preserve">
+    <value>Text style</value>
+  </data>
+  <data name="EditorParagraph" xml:space="preserve">
+    <value>Paragraph</value>
+  </data>
+  <data name="EditorHeadingLevel" xml:space="preserve">
+    <value>Heading {0}</value>
+  </data>
+  <data name="EditorStrikethrough" xml:space="preserve">
+    <value>Strikethrough</value>
+  </data>
+  <data name="EditorBlockQuote" xml:space="preserve">
+    <value>Block quote</value>
+  </data>
+  <data name="EditorHorizontalRule" xml:space="preserve">
+    <value>Insert horizontal line</value>
+  </data>
+  <data name="EditorJustify" xml:space="preserve">
+    <value>Justify text</value>
+  </data>
+  <data name="EditorUndo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="EditorRedo" xml:space="preserve">
+    <value>Redo</value>
+  </data>
+  <data name="EditorInsertTable" xml:space="preserve">
+    <value>Insert table (3 × 3)</value>
+  </data>
+  <data name="EditorTableEditing" xml:space="preserve">
+    <value>Table editing</value>
+  </data>
+  <data name="EditorAddRowBelow" xml:space="preserve">
+    <value>Add row below</value>
+  </data>
+  <data name="EditorDeleteRow" xml:space="preserve">
+    <value>Delete row</value>
+  </data>
+  <data name="EditorAddColumnAfter" xml:space="preserve">
+    <value>Add column after</value>
+  </data>
+  <data name="EditorDeleteColumn" xml:space="preserve">
+    <value>Delete column</value>
+  </data>
+  <data name="EditorToggleHeaderRow" xml:space="preserve">
+    <value>Toggle header row</value>
+  </data>
+  <data name="EditorTableRows" xml:space="preserve">
+    <value>Rows</value>
+  </data>
+  <data name="EditorTableColumns" xml:space="preserve">
+    <value>Columns</value>
+  </data>
+  <data name="EditorTableCells" xml:space="preserve">
+    <value>Cells</value>
+  </data>
+  <data name="EditorTable" xml:space="preserve">
+    <value>Table</value>
+  </data>
+  <data name="EditorTableInsert" xml:space="preserve">
+    <value>Insert</value>
+  </data>
+  <data name="EditorTableDelete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="EditorTableMerge" xml:space="preserve">
+    <value>Merge</value>
+  </data>
+  <data name="EditorTableSplit" xml:space="preserve">
+    <value>Split</value>
+  </data>
+  <data name="EditorTableHeaderRow" xml:space="preserve">
+    <value>Header row</value>
+  </data>
+  <data name="EditorMergeCells" xml:space="preserve">
+    <value>Merge cells</value>
+  </data>
+  <data name="EditorSplitCell" xml:space="preserve">
+    <value>Split cell</value>
+  </data>
+  <data name="EditorDeleteTable" xml:space="preserve">
+    <value>Delete table</value>
+  </data>
 </root>

@@ -29,9 +29,11 @@
   color: #5b6d86;
   font-size: 17px;
   cursor: pointer;
-  transition: background .15s, color .15s;
+  transition:
+    background 0.15s,
+    color 0.15s;
 }
-.mail-editor-toolbar button:hover {
+.mail-editor-toolbar button:enabled:hover {
   background: #edf2f8;
   color: #172b4d;
 }
@@ -39,9 +41,56 @@
   background: #e1efff;
   color: #1769c2;
 }
-.mail-editor-toolbar button:focus-visible {
+.mail-editor-toolbar button:disabled {
+  color: #94a3b8;
+  cursor: default;
+}
+.mail-editor-toolbar :is(button, select):focus-visible {
   outline: 2px solid #7bb7e7;
   outline-offset: 2px;
+}
+.mail-editor-block-style {
+  min-height: 30px;
+  padding-inline: 6px;
+  border: 1px solid #e8eef5;
+  border-radius: 6px;
+  background: #fff;
+  color: #283c56;
+  font-size: 0.8125rem;
+}
+.mail-editor-table-toolbar[hidden] {
+  display: none;
+}
+.mail-editor .mail-editor-table-toolbar {
+  align-items: stretch;
+  gap: 4px;
+  margin-block-start: 8px;
+  width: 85%;
+}
+.mail-editor-table-group {
+  flex: 1 0 auto;
+  padding: 3px 4px;
+  border: 1px solid #e8eef5;
+  border-radius: 6px;
+  background: #fff;
+}
+.mail-editor-table-group-label {
+  display: block;
+  padding-inline: 5px;
+  color: #64748b;
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.mail-editor-table-actions {
+  display: flex;
+  gap: 2px;
+}
+.mail-editor .mail-editor-table-toolbar button {
+  flex: 1;
+  min-width: fit-content;
+  height: 28px;
+  padding-inline: 5px;
+  font-size: 0.75rem;
 }
 .toolbar-divider {
   height: 18px;
@@ -56,7 +105,7 @@
   min-height: 300px;
   padding: 24px 28px 32px;
   color: #283c56;
-  font-size: .9375rem;
+  font-size: 0.9375rem;
   line-height: 1.8;
   outline: none;
   overflow-wrap: anywhere;
@@ -72,6 +121,55 @@
 }
 .mail-editor-content .tiptap p:last-child {
   margin-bottom: 0;
+}
+.mail-editor-content .tiptap h1 {
+  font-size: 1.5rem;
+}
+.mail-editor-content .tiptap h2 {
+  font-size: 1.375rem;
+}
+.mail-editor-content .tiptap h3 {
+  font-size: 1.25rem;
+}
+.mail-editor-content .tiptap h4 {
+  font-size: 1.125rem;
+}
+.mail-editor-content .tiptap h5 {
+  font-size: 1rem;
+}
+.mail-editor-content .tiptap h6 {
+  font-size: 0.9375rem;
+}
+.mail-editor-content .tiptap blockquote {
+  margin-inline: 0;
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid #dfe7f0;
+  color: #5b6d86;
+}
+.mail-editor-content .tableWrapper {
+  overflow-x: auto;
+  margin-block: 12px;
+}
+.mail-editor-content table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.mail-editor-content :is(td, th) {
+  position: relative;
+  padding: 6px 8px;
+  border: 1px solid #dfe7f0;
+  vertical-align: top;
+}
+.mail-editor-content th {
+  background: #f2f6fc;
+}
+.mail-editor-content .selectedCell::after {
+  position: absolute;
+  inset: 0;
+  background: #1769c226;
+  content: "";
+  pointer-events: none;
 }
 @media (max-width: 767px) {
   .mail-editor-toolbar {

@@ -243,4 +243,88 @@
    <data name="ComposeIntro" xml:space="preserve">
     <value>اختر المستلمين واكتب رسالتك.</value>
   </data>
+  <data name="EditorTextStyle" xml:space="preserve">
+    <value>أنماط النص</value>
+  </data>
+  <data name="EditorParagraph" xml:space="preserve">
+    <value>فقرة</value>
+  </data>
+  <data name="EditorHeadingLevel" xml:space="preserve">
+    <value>العنوان {0}</value>
+  </data>
+  <data name="EditorStrikethrough" xml:space="preserve">
+    <value>يتوسطه خط</value>
+  </data>
+  <data name="EditorBlockQuote" xml:space="preserve">
+    <value>اقتباس كتلي</value>
+  </data>
+  <data name="EditorHorizontalRule" xml:space="preserve">
+    <value>إدراج خط أفقي</value>
+  </data>
+  <data name="EditorJustify" xml:space="preserve">
+    <value>ضبط</value>
+  </data>
+  <data name="EditorUndo" xml:space="preserve">
+    <value>تراجع</value>
+  </data>
+  <data name="EditorRedo" xml:space="preserve">
+    <value>إعادة</value>
+  </data>
+  <data name="EditorInsertTable" xml:space="preserve">
+    <value>إدراج جدول (3 × 3)</value>
+  </data>
+  <data name="EditorTableEditing" xml:space="preserve">
+    <value>أدوات الجدول</value>
+  </data>
+  <data name="EditorAddRowBelow" xml:space="preserve">
+    <value>إدراج صف أسفل</value>
+  </data>
+  <data name="EditorDeleteRow" xml:space="preserve">
+    <value>حذف صف</value>
+  </data>
+  <data name="EditorAddColumnAfter" xml:space="preserve">
+    <value>إدراج عمود إلى اليسار</value>
+  </data>
+  <data name="EditorDeleteColumn" xml:space="preserve">
+    <value>حذف عمود</value>
+  </data>
+  <data name="EditorToggleHeaderRow" xml:space="preserve">
+    <value>صف الرأس</value>
+  </data>
+  <data name="EditorTableRows" xml:space="preserve">
+    <value>الصفوف</value>
+  </data>
+  <data name="EditorTableColumns" xml:space="preserve">
+    <value>الأعمدة</value>
+  </data>
+  <data name="EditorTableCells" xml:space="preserve">
+    <value>الخلايا</value>
+  </data>
+  <data name="EditorTable" xml:space="preserve">
+    <value>الجدول</value>
+  </data>
+  <data name="EditorTableInsert" xml:space="preserve">
+    <value>إدراج</value>
+  </data>
+  <data name="EditorTableDelete" xml:space="preserve">
+    <value>حذف</value>
+  </data>
+  <data name="EditorTableMerge" xml:space="preserve">
+    <value>دمج</value>
+  </data>
+  <data name="EditorTableSplit" xml:space="preserve">
+    <value>تقسيم</value>
+  </data>
+  <data name="EditorTableHeaderRow" xml:space="preserve">
+    <value>صف الرأس</value>
+  </data>
+  <data name="EditorMergeCells" xml:space="preserve">
+    <value>دمج الخلايا</value>
+  </data>
+  <data name="EditorSplitCell" xml:space="preserve">
+    <value>تقسيم الخلايا</value>
+  </data>
+  <data name="EditorDeleteTable" xml:space="preserve">
+    <value>حذف جدول</value>
+  </data>
 </root>

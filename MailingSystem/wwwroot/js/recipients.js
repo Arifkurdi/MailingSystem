@@ -85,7 +85,42 @@ function initializeRecipientAutocomplete(element) {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  document
-    .querySelectorAll(".compose-form .recipient-select")
-    .forEach(initializeRecipientAutocomplete);
+  document.querySelectorAll(".compose-form").forEach((form) => {
+    const to = initializeRecipientAutocomplete(form.elements.namedItem("To"));
+    const cc = initializeRecipientAutocomplete(form.elements.namedItem("Cc"));
+
+    function excludeSelectedRecipients(picker, otherPicker) {
+      function isSelectedInOtherField(value) {
+        const email = picker.options[value]?.email?.trim().toLowerCase();
+        return otherPicker.items.some(
+          (otherValue) =>
+            otherValue === value ||
+            (email &&
+              otherPicker.options[otherValue]?.email?.trim().toLowerCase() ===
+                email),
+        );
+      }
+
+      const search = picker.search.bind(picker);
+      picker.hook("instead", "search", (query) => {
+        const results = search(query);
+        return {
+          ...results,
+          items: results.items.filter(({ id }) => !isSelectedInOtherField(id)),
+        };
+      });
+
+      picker.on("item_add", (value) => {
+        if (isSelectedInOtherField(value)) {
+          picker.removeItem(value, true);
+        }
+      });
+      otherPicker.on("change", () => {
+        if (picker.isOpen) picker.refreshOptions(false);
+      });
+    }
+
+    excludeSelectedRecipients(to, cc);
+    excludeSelectedRecipients(cc, to);
+  });
 });

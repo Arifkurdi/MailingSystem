@@ -27,8 +27,23 @@
   <data name="Drafts" xml:space="preserve">
     <value>Drafts</value>
   </data>
-  <data name="CorrespondenceFolders" xml:space="preserve">
-    <value>Correspondence folders</value>
+  <data name="WorkflowDesigner" xml:space="preserve">
+    <value>Workflow Designer</value>
+  </data>
+  <data name="WorkflowCanvas" xml:space="preserve">
+    <value>Workflow canvas</value>
+  </data>
+  <data name="WorkflowCanvasHint" xml:space="preserve">
+    <value>Add and connect workflow steps on the canvas.</value>
+  </data>
+  <data name="NewWorkflowDiagram" xml:space="preserve">
+    <value>New diagram</value>
+  </data>
+  <data name="DownloadWorkflowBpmn" xml:space="preserve">
+    <value>Download BPMN</value>
+  </data>
+  <data name="MainNavigation" xml:space="preserve">
+    <value>Main navigation</value>
   </data>
   <data name="SwitchLanguage" xml:space="preserve">
     <value>Switch to Arabic</value>

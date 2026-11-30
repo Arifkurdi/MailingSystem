@@ -1,0 +1,39 @@
+@{
+    ViewData["Title"] = "WorkflowDesigner";
+}
+
+<section class="workflow-designer" aria-labelledby="workflow-title">
+    <header class="workflow-header">
+        <div class="workflow-heading">
+            <span class="workflow-icon" aria-hidden="true"><i class="bi bi-diagram-3"></i></span>
+            <div>
+                <h1 id="workflow-title">@Localizer["WorkflowDesigner"]</h1>
+                <p>@Localizer["WorkflowCanvasHint"]</p>
+            </div>
+        </div>
+
+        <div class="workflow-actions">
+            <button id="newWorkflow" type="button" class="btn btn-outline-secondary">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                @Localizer["NewWorkflowDiagram"]
+            </button>
+            <button id="saveWorkflow" type="button" class="btn btn-primary workflow-download">
+                <i class="bi bi-download" aria-hidden="true"></i>
+                @Localizer["DownloadWorkflowBpmn"]
+            </button>
+        </div>
+    </header>
+
+    <div id="bpmnCanvas" class="workflow-canvas" role="region" aria-label="@Localizer["WorkflowCanvas"]"></div>
+</section>
+
+@section Styles {
+    <link rel="stylesheet"
+          href="~/dist/workflow-designer.css"
+          asp-append-version="true" />
+}
+
+@section Scripts {
+    <script src="~/dist/workflow-designer.js"
+            asp-append-version="true"></script>
+}

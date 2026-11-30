@@ -30,8 +30,23 @@
   <data name="Drafts" xml:space="preserve">
     <value>المسودات</value>
   </data>
-  <data name="CorrespondenceFolders" xml:space="preserve">
-    <value>مجلدات المراسلات</value>
+  <data name="WorkflowDesigner" xml:space="preserve">
+    <value>مصمم سير العمل</value>
+  </data>
+  <data name="WorkflowCanvas" xml:space="preserve">
+    <value>لوحة تصميم سير العمل</value>
+  </data>
+  <data name="WorkflowCanvasHint" xml:space="preserve">
+    <value>أضف خطوات سير العمل واربطها على لوحة التصميم.</value>
+  </data>
+  <data name="NewWorkflowDiagram" xml:space="preserve">
+    <value>مخطط جديد</value>
+  </data>
+  <data name="DownloadWorkflowBpmn" xml:space="preserve">
+    <value>تنزيل ملف BPMN</value>
+  </data>
+  <data name="MainNavigation" xml:space="preserve">
+    <value>التنقل الرئيسي</value>
   </data>
   <data name="Correspondence" xml:space="preserve">
     <value>المراسلات</value>

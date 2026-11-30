@@ -76,3 +76,47 @@ a.navbar-brand {
   flex: 1;
   min-width: 0;
 }
+
+@media (max-width: 767px) {
+  .app-shell:has(.workflow-designer) {
+    display: block;
+    padding-top: 0;
+  }
+
+  .app-shell:has(.workflow-designer) .app-header {
+    position: static;
+    height: auto;
+  }
+
+  .app-shell:has(.workflow-designer) .header,
+  .app-shell:has(.workflow-designer) .header-actions {
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .app-shell:has(.workflow-designer) .app-sidebar {
+    position: static;
+    width: auto;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--bs-border-color);
+  }
+
+  .app-shell:has(.workflow-designer) .app-sidebar ::deep .folder-list {
+    flex-flow: row wrap !important;
+    padding-inline: 0.5rem;
+  }
+
+  .app-shell:has(.workflow-designer) .app-sidebar ::deep .folder-list .nav-item {
+    flex: 0 0 auto;
+    width: auto;
+  }
+
+  .app-shell:has(.workflow-designer) .app-sidebar ::deep .folder-list .folder-link {
+    gap: 0.5rem;
+    padding-inline: 0.5rem;
+  }
+
+  .app-shell:has(.workflow-designer) .app-content {
+    padding-inline-end: 0 !important;
+  }
+}

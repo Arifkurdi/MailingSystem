@@ -6,7 +6,10 @@
     "build:editor": "esbuild Client/mail-editor.js --bundle --minify --format=iife --outfile=wwwroot/js/mail-editor.bundle.js",
     "watch:editor": "esbuild Client/mail-editor.js --bundle --format=iife --sourcemap --outfile=wwwroot/js/mail-editor.bundle.js --watch",
     "build:toaster": "esbuild Client/toaster.js --bundle --minify --format=iife --outfile=wwwroot/js/toaster.bundle.js",
-    "watch:toaster": "esbuild Client/toaster.js --bundle --format=iife --sourcemap --outfile=wwwroot/js/toaster.bundle.js --watch"
+    "watch:toaster": "esbuild Client/toaster.js --bundle --format=iife --sourcemap --outfile=wwwroot/js/toaster.bundle.js --watch",
+    "build:workflow": "node scripts/build-workflow.mjs",
+    "watch:workflow": "node scripts/build-workflow.mjs --watch",
+    "build": "npm run build:editor && npm run build:toaster && npm run build:workflow"
   },
   "keywords": [],
   "author": "",
@@ -19,7 +22,8 @@
     "@tiptap/extension-underline": "^3.34.0",
     "@tiptap/pm": "^3.34.0",
     "@tiptap/starter-kit": "^3.34.0",
-    "@yusufceng1z/ding": "^0.0.6"
+    "@yusufceng1z/ding": "^0.0.6",
+    "bpmn-js": "^18.33.1"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"

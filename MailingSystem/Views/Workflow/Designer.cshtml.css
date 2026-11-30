@@ -1,0 +1,125 @@
+.workflow-designer {
+  --workflow-blue: #1769c2;
+  --workflow-border: #e2e8f0;
+  padding: clamp(1.25rem, 2.5vw, 2rem) 0 1.5rem;
+  padding-inline-start: clamp(1.25rem, 2.5vw, 2rem);
+  color: #172b4d;
+}
+
+.workflow-header,
+.workflow-heading,
+.workflow-actions {
+  display: flex;
+  align-items: center;
+}
+
+.workflow-header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+  margin-block-end: 1.25rem;
+}
+
+.workflow-heading {
+  gap: 1rem;
+}
+
+.workflow-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 3.25rem;
+  block-size: 3.25rem;
+  border-radius: 1rem;
+  background: #e6f3ff;
+  color: #1769aa;
+  font-size: 1.5rem;
+}
+
+.workflow-heading h1 {
+  margin: 0 0 0.25rem;
+  font-size: 1.5rem;
+  font-weight: 650;
+}
+
+.workflow-heading p {
+  margin: 0;
+  color: #5b6d86;
+  font-size: 0.875rem;
+}
+
+.workflow-actions {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.workflow-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding-inline: 1rem;
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.workflow-actions .btn-outline-secondary {
+  --bs-btn-color: #334155;
+  --bs-btn-border-color: var(--workflow-border);
+  --bs-btn-hover-color: #1769aa;
+  --bs-btn-hover-bg: #eff6ff;
+  --bs-btn-hover-border-color: #bfdbfe;
+  --bs-btn-active-color: #1769aa;
+  --bs-btn-active-bg: #dbeafe;
+  --bs-btn-active-border-color: #bfdbfe;
+}
+
+.workflow-download {
+  --bs-btn-bg: var(--workflow-blue);
+  --bs-btn-border-color: var(--workflow-blue);
+  --bs-btn-hover-bg: #1258a5;
+  --bs-btn-hover-border-color: #1258a5;
+  --bs-btn-active-bg: #104a8b;
+  --bs-btn-active-border-color: #104a8b;
+}
+
+.workflow-canvas {
+  block-size: max(30rem, calc(100dvh - var(--header-height, 80px) - 9rem));
+  overflow: hidden;
+  border: 1px solid var(--workflow-border);
+  border-radius: 1.25rem;
+  background: #f8fbff radial-gradient(circle, #d5e0ee 1px, transparent 1px) 0 0 / 20px 20px;
+  box-shadow: 0 8px 32px #1e3a5f08;
+}
+
+.workflow-canvas ::deep .bio-theme-parent {
+  --bio-surface-subtle: #fff;
+  --bio-surface-medium: #eff6ff;
+  --bio-text: #172b4d;
+  --bio-border: var(--workflow-border);
+  --bio-primary: var(--workflow-blue);
+  --bio-focus: var(--workflow-blue);
+  --bio-canvas-accent: var(--workflow-blue);
+  --bio-radius-md: 0.5rem;
+  --bio-radius-lg: 0.75rem;
+}
+
+.workflow-canvas ::deep .djs-palette {
+  box-shadow: 0 2px 10px #1e3a5f12;
+}
+
+.workflow-canvas:dir(rtl) ::deep .djs-palette {
+  left: auto;
+  right: 20px;
+}
+
+@media (max-width: 767px) {
+  .workflow-designer {
+    padding: 1rem 0.875rem;
+  }
+
+  .workflow-canvas {
+    block-size: max(30rem, 62dvh);
+  }
+}

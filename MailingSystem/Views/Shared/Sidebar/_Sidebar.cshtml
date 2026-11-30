@@ -1,6 +1,8 @@
 @inject Services.Interface.IMailService MailService
 @{
     var activeFolder = ViewData["ActiveFolder"] as string;
+    var isDesignerActive = string.Equals(ViewContext.RouteData.Values["controller"] as string, "Workflow", StringComparison.OrdinalIgnoreCase)
+        && string.Equals(ViewContext.RouteData.Values["action"] as string, "Designer", StringComparison.OrdinalIgnoreCase);
     var unreadCounts = await MailService.GetUnreadCountsAsync();
     var folders = new[]
     {
@@ -35,7 +37,7 @@
 
         </div>
     </div>
-    <nav aria-label="@Localizer["CorrespondenceFolders"]">
+    <nav aria-label="@Localizer["MainNavigation"]">
         <ul class="folder-list nav nav-pills flex-column gap-1">
             @foreach (var folder in folders)
             {
@@ -54,6 +56,14 @@
                     </a>
                 </li>
             }
+            <li class="nav-item">
+                <a asp-area="" asp-controller="Workflow" asp-action="Designer"
+                   class="folder-link nav-link @(isDesignerActive ? "active" : "")" aria-current="@(isDesignerActive ? "page" : null)">
+                    <i class="bi @(isDesignerActive ? "bi-diagram-3-fill text-p" : "bi-diagram-3") fw-bold"
+                       aria-hidden="true"></i>
+                    <span>@Localizer["WorkflowDesigner"]</span>
+                </a>
+            </li>
         </ul>
     </nav>
 </div>

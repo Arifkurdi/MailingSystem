@@ -1,0 +1,130 @@
+{
+  "name": "project",
+  "uri": "urn:project:workflow:1",
+  "prefix": "project",
+  "xml": { "tagAlias": "lowerCase" },
+  "types": [
+    {
+      "name": "ProcessSettings",
+      "superClass": ["Element"],
+      "properties": [
+        { "name": "category", "type": "String", "isAttr": true },
+        { "name": "version", "type": "String", "isAttr": true },
+        { "name": "owner", "type": "String", "isAttr": true },
+        { "name": "allowCancellation", "type": "Boolean", "isAttr": true },
+        { "name": "allowSuspension", "type": "Boolean", "isAttr": true },
+        { "name": "defaultPriority", "type": "String", "isAttr": true },
+        { "name": "defaultDeadline", "type": "String", "isAttr": true },
+        { "name": "tags", "type": "String", "isMany": true },
+        { "name": "variables", "type": "Variable", "isMany": true }
+      ]
+    },
+    {
+      "name": "Variable",
+      "superClass": ["Element"],
+      "properties": [
+        { "name": "name", "type": "String", "isAttr": true },
+        { "name": "dataType", "type": "String", "isAttr": true },
+        { "name": "defaultValue", "type": "String", "isAttr": true },
+        { "name": "required", "type": "Boolean", "isAttr": true },
+        {
+          "name": "scope",
+          "type": "bpmn:SubProcess",
+          "isAttr": true,
+          "isReference": true
+        },
+        { "name": "description", "type": "String" },
+        { "name": "enumValues", "type": "String" }
+      ]
+    },
+    {
+      "name": "UserTaskSettings",
+      "superClass": ["Element"],
+      "properties": [
+        { "name": "priority", "type": "String", "isAttr": true },
+        { "name": "assignmentType", "type": "String", "isAttr": true },
+        { "name": "assignedUser", "type": "String", "isAttr": true },
+        { "name": "assignedRole", "type": "String", "isAttr": true },
+        { "name": "assignedDepartment", "type": "String", "isAttr": true },
+        {
+          "name": "assignmentDepartmentScope",
+          "type": "String",
+          "isAttr": true
+        },
+        { "name": "candidateUsers", "type": "String", "isMany": true },
+        { "name": "candidateGroups", "type": "String", "isMany": true },
+        { "name": "allowDelegation", "type": "Boolean", "isAttr": true },
+        { "name": "allowReassignment", "type": "Boolean", "isAttr": true },
+        { "name": "assignmentStrategy", "type": "String", "isAttr": true },
+        { "name": "managerSource", "type": "String", "isAttr": true },
+        { "name": "allowApproval", "type": "Boolean", "isAttr": true },
+        { "name": "allowRejection", "type": "Boolean", "isAttr": true },
+        { "name": "allowReturn", "type": "Boolean", "isAttr": true },
+        { "name": "allowForward", "type": "Boolean", "isAttr": true },
+        { "name": "requireApprovalComment", "type": "Boolean", "isAttr": true },
+        { "name": "requireRejectionReason", "type": "Boolean", "isAttr": true },
+        { "name": "requireSignature", "type": "Boolean", "isAttr": true },
+        { "name": "decisionVariable", "type": "String", "isAttr": true },
+        { "name": "formId", "type": "String", "isAttr": true },
+        { "name": "formVersion", "type": "String", "isAttr": true },
+        { "name": "requiredFields", "type": "String", "isMany": true },
+        { "name": "readOnlyFields", "type": "String", "isMany": true },
+        { "name": "allowAttachments", "type": "Boolean", "isAttr": true },
+        { "name": "allowedFileTypes", "type": "String", "isMany": true },
+        { "name": "maximumAttachmentSize", "type": "Integer", "isAttr": true },
+        { "name": "dueDuration", "type": "String", "isAttr": true },
+        { "name": "workingDaysOnly", "type": "Boolean", "isAttr": true },
+        { "name": "reminderEnabled", "type": "Boolean", "isAttr": true },
+        { "name": "reminderInterval", "type": "String", "isAttr": true },
+        { "name": "escalationEnabled", "type": "Boolean", "isAttr": true },
+        { "name": "escalationTarget", "type": "String", "isAttr": true },
+        { "name": "onTimeout", "type": "String", "isAttr": true },
+        { "name": "notifyOnAssignment", "type": "Boolean", "isAttr": true },
+        { "name": "notifyOnCompletion", "type": "Boolean", "isAttr": true },
+        { "name": "notifyOnRejection", "type": "Boolean", "isAttr": true },
+        { "name": "notificationChannels", "type": "String", "isMany": true },
+        { "name": "notificationTemplate", "type": "String", "isAttr": true }
+      ]
+    },
+    {
+      "name": "ServiceTaskSettings",
+      "superClass": ["Element"],
+      "properties": [
+        { "name": "operation", "type": "String", "isAttr": true },
+        { "name": "handler", "type": "String", "isAttr": true },
+        { "name": "timeout", "type": "String", "isAttr": true },
+        { "name": "retryCount", "type": "Integer", "isAttr": true },
+        { "name": "retryDelay", "type": "String", "isAttr": true },
+        { "name": "errorHandling", "type": "String", "isAttr": true },
+        { "name": "idempotent", "type": "Boolean", "isAttr": true },
+        { "name": "inputs", "type": "InputMapping", "isMany": true },
+        { "name": "outputs", "type": "OutputMapping", "isMany": true }
+      ]
+    },
+    {
+      "name": "CallActivitySettings",
+      "superClass": ["Element"],
+      "properties": [
+        { "name": "calledProcessVersion", "type": "String", "isAttr": true },
+        { "name": "inputs", "type": "InputMapping", "isMany": true },
+        { "name": "outputs", "type": "OutputMapping", "isMany": true }
+      ]
+    },
+    {
+      "name": "InputMapping",
+      "superClass": ["Element"],
+      "properties": [
+        { "name": "name", "type": "String", "isAttr": true },
+        { "name": "value", "type": "String", "isAttr": true }
+      ]
+    },
+    {
+      "name": "OutputMapping",
+      "superClass": ["Element"],
+      "properties": [
+        { "name": "name", "type": "String", "isAttr": true },
+        { "name": "value", "type": "String", "isAttr": true }
+      ]
+    }
+  ]
+}

@@ -1,8 +1,12 @@
+@using System.Text.Json
+@model WorkflowCatalogs
+
 @{
     ViewData["Title"] = "WorkflowDesigner";
 }
 
-<section class="workflow-designer" aria-labelledby="workflow-title">
+<section id="workflowDesigner" class="workflow-designer" aria-labelledby="workflow-title"
+         data-catalogs="@JsonSerializer.Serialize(Model, JsonSerializerOptions.Web)">
     <header class="workflow-header">
         <div class="workflow-heading">
             <span class="workflow-icon" aria-hidden="true"><i class="bi bi-diagram-3"></i></span>
@@ -13,10 +17,16 @@
         </div>
 
         <div class="workflow-actions">
-            <button id="newWorkflow" type="button" class="btn btn-outline-secondary">
+            <button id="newWorkflow" type="button" class="btn btn-outline-secondary"
+                    data-bs-toggle="modal" data-bs-target="#newWorkflowModal" aria-haspopup="dialog">
                 <i class="bi bi-plus-lg" aria-hidden="true"></i>
                 @Localizer["NewWorkflowDiagram"]
             </button>
+            <button id="openWorkflow" type="button" class="btn btn-outline-secondary">
+                <i class="bi bi-folder2-open" aria-hidden="true"></i>
+                @Localizer["OpenWorkflowBpmn"]
+            </button>
+            <input id="workflowFile" type="file" accept=".bpmn,.xml,application/xml,text/xml" hidden />
             <button id="saveWorkflow" type="button" class="btn btn-primary workflow-download">
                 <i class="bi bi-download" aria-hidden="true"></i>
                 @Localizer["DownloadWorkflowBpmn"]
@@ -24,8 +34,41 @@
         </div>
     </header>
 
-    <div id="bpmnCanvas" class="workflow-canvas" role="region" aria-label="@Localizer["WorkflowCanvas"]"></div>
+    <div id="workflowFeedback" aria-live="polite" hidden></div>
+
+    <div class="workflow-workspace">
+        <div id="bpmnCanvas" class="workflow-canvas" role="region" aria-label="@Localizer["WorkflowCanvas"]"></div>
+        <section class="workflow-properties" aria-labelledby="workflow-properties-title">
+            <h2 id="workflow-properties-title" class="workflow-properties-title">
+                <i class="bi bi-sliders" aria-hidden="true"></i>
+                @Localizer["WorkflowProperties"]
+            </h2>
+            <div id="bpmnproperties" class="workflow-properties-body"></div>
+        </section>
+    </div>
 </section>
+
+<div id="newWorkflowModal" class="modal fade" tabindex="-1" aria-hidden="true"
+     aria-labelledby="newWorkflowModalTitle" aria-describedby="newWorkflowModalWarning">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="newWorkflowModalTitle" class="modal-title fs-5">@Localizer["ConfirmNewWorkflowDiagram"]</h2>
+            </div>
+            <div class="modal-body">
+                <p id="newWorkflowModalWarning" class="mb-0">@Localizer["NewWorkflowProgressWarning"]</p>
+            </div>
+            <div class="modal-footer">
+                <button id="cancelNewWorkflow" type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                    @Localizer["Cancel"]
+                </button>
+                <button id="confirmNewWorkflow" type="button" class="btn btn-danger" data-bs-dismiss="modal">
+                    @Localizer["NewWorkflowDiagram"]
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
 
 @section Styles {
     <link rel="stylesheet"

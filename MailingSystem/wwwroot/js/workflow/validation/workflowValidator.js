@@ -3,12 +3,12 @@ import {
   CALL_ACTIVITY_SETTINGS,
   SERVICE_TASK_SETTINGS,
   USER_TASK_SETTINGS,
-} from "../moddle/workflowTypes";
+} from "../moddle/workflowModdleTypes";
 import {
   displayName,
   getSettings,
   label,
-  processElements,
+  walkProcessFlowElements,
 } from "../properties/utils/propertyHelpers";
 import { conditionError } from "./conditions";
 import {
@@ -28,7 +28,7 @@ export function validateWorkflow(definitions) {
   for (const process of definitions.rootElements.filter(
     (item) => item.$type === "bpmn:Process",
   )) {
-    const elements = [...processElements(process)];
+    const elements = [...walkProcessFlowElements(process)];
     const variables = processVariables(process);
     for (const variable of variables) {
       const values =

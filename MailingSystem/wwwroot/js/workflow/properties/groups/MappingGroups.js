@@ -1,8 +1,8 @@
 import { ListGroup } from "@bpmn-io/properties-panel";
-import { INPUT_MAPPING, OUTPUT_MAPPING } from "../../moddle/workflowTypes";
+import { INPUT_MAPPING, OUTPUT_MAPPING } from "../../moddle/workflowModdleTypes";
 import { visibleVariables } from "../../validation/variables";
 import { mappingPath } from "../../validation/workflowValidator";
-import { itemField } from "../entries/PropertyEntry";
+import { createModdleItemEntry } from "../entries/PropertyEntry";
 import {
   createChild,
   getSettings,
@@ -11,22 +11,22 @@ import {
   updateSettings,
 } from "../utils/propertyHelpers";
 
-export function MappingGroups(element, services, settingsType, allowed) {
-  const owner = element.businessObject;
-  const settings = () => getSettings(owner, settingsType);
-  const variables = visibleVariables(owner);
+export function MappingGroups(element, services, settingsType, operation) {
+  const businessObject = element.businessObject;
+  const settings = () => getSettings(businessObject, settingsType);
+  const variables = visibleVariables(businessObject);
   return ["inputs", "outputs"].flatMap((direction) => {
     const input = direction === "inputs";
-    const parameters = allowed?.[direction] ?? [];
+    const parameters = operation?.[direction] ?? [];
     const current = () => settings()?.get(direction) ?? [];
     const items = current();
-    if (allowed && !parameters.length && !items.length) return [];
+    if (operation && !parameters.length && !items.length) return [];
     const save = (items) =>
-      updateSettings(services, element, owner, settingsType, {
+      updateSettings(services, element, businessObject, settingsType, {
         [direction]: items,
       });
     const remaining = parameters.filter(
-      (name) => !items.some((item) => item.name === name),
+      (name) => !items.some((mapping) => mapping.name === name),
     );
     return [
       {
@@ -36,7 +36,7 @@ export function MappingGroups(element, services, settingsType, allowed) {
           : label("Output mapping", "ربط المخرجات"),
         component: ListGroup,
         add:
-          !allowed || remaining.length
+          !operation || remaining.length
             ? (event) => {
                 event.stopPropagation();
                 const type = input ? INPUT_MAPPING : OUTPUT_MAPPING;
@@ -48,21 +48,21 @@ export function MappingGroups(element, services, settingsType, allowed) {
                 ]);
               }
             : undefined,
-        items: items.map((item) => {
-          const id = `workflow-mapping-${direction}-${itemKey(item)}`;
+        items: items.map((mapping) => {
+          const id = `workflow-mapping-${direction}-${itemKey(mapping)}`;
           const keyLabel = input
             ? label("Input parameter", "معامل الإدخال")
             : label("Result parameter", "معامل النتيجة");
           const valueLabel = input
             ? label("Source variable path", "مسار متغير المصدر")
             : label("Target variable path", "مسار متغير الوجهة");
-          const keyConfig = allowed
+          const keyConfig = operation
             ? {
                 type: "select",
                 empty: false,
                 choices: parameters
                   .filter(
-                    (name) => name === item.name || remaining.includes(name),
+                    (name) => name === mapping.name || remaining.includes(name),
                   )
                   .map((value) => ({ value, label: value })),
               }
@@ -73,7 +73,7 @@ export function MappingGroups(element, services, settingsType, allowed) {
                   if (
                     value &&
                     items.some(
-                      (other) => other !== item && other.name === value,
+                      (other) => other !== mapping && other.name === value,
                     )
                   ) {
                     return label(
@@ -85,11 +85,11 @@ export function MappingGroups(element, services, settingsType, allowed) {
               };
           return {
             id,
-            label: item.name || label("New mapping", "ربط جديد"),
-            autoFocusEntry: `${id}-${allowed ? "value" : "name"}`,
+            label: mapping.name || label("New mapping", "ربط جديد"),
+            autoFocusEntry: `${id}-${operation ? "value" : "name"}`,
             entries: [
-              itemField(id, item, "name", keyLabel, keyConfig),
-              itemField(id, item, "value", valueLabel, {
+              createModdleItemEntry(id, mapping, "name", keyLabel, keyConfig),
+              createModdleItemEntry(id, mapping, "value", valueLabel, {
                 description: label(
                   "For example, request.documentId.",
                   "مثال: request.documentId.",
@@ -108,7 +108,7 @@ export function MappingGroups(element, services, settingsType, allowed) {
             ],
             remove: (event) => {
               event.stopPropagation();
-              save(current().filter((other) => other !== item));
+              save(current().filter((other) => other !== mapping));
             },
           };
         }),

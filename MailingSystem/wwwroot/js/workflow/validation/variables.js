@@ -1,9 +1,9 @@
-import { PROCESS_SETTINGS } from "../moddle/workflowTypes";
+import { PROCESS_SETTINGS } from "../moddle/workflowModdleTypes";
 import {
   getSettings,
   label,
   options,
-  workflowProcess,
+  findOwningProcess,
 } from "../properties/utils/propertyHelpers";
 
 export const variableTypes = () =>
@@ -30,7 +30,7 @@ export function enumChoices(variable) {
 }
 
 export function visibleVariables(object) {
-  const process = workflowProcess(object);
+  const process = findOwningProcess(object);
   const variables = processVariables(process);
   const visible = new Map();
   for (let scope = object; scope; scope = scope.$parent) {

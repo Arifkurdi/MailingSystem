@@ -8,8 +8,8 @@ export function options(values) {
   return values.map(([value, en, ar]) => ({ value, label: label(en, ar) }));
 }
 
-export function getSettings(owner, type) {
-  return owner?.extensionElements?.values?.find((entry) => entry.$type === type);
+export function getSettings(settingsOwner, settingsType) {
+  return settingsOwner?.extensionElements?.values?.find((entry) => entry.$type === settingsType);
 }
 
 export function createChild(moddle, parent, type, properties = {}) {
@@ -18,16 +18,16 @@ export function createChild(moddle, parent, type, properties = {}) {
   return child;
 }
 
-export function updateSettings(services, element, owner, type, properties) {
+export function updateSettings(services, element, settingsOwner, settingsType, properties) {
   const { modeling, moddle } = services;
-  const settings = getSettings(owner, type);
+  const settings = getSettings(settingsOwner, settingsType);
   if (settings) {
     modeling.updateModdleProperties(element, settings, properties);
     return;
   }
 
-  const extension = owner.extensionElements;
-  const entry = createChild(moddle, extension, type, properties);
+  const extension = settingsOwner.extensionElements;
+  const entry = createChild(moddle, extension, settingsType, properties);
   const children = Object.values(properties).filter(Array.isArray).flat();
   for (const child of children) {
     if (child?.$type) child.$parent = entry;
@@ -37,29 +37,29 @@ export function updateSettings(services, element, owner, type, properties) {
     return;
   }
 
-  const container = createChild(moddle, owner, "bpmn:ExtensionElements", { values: [entry] });
+  const container = createChild(moddle, settingsOwner, "bpmn:ExtensionElements", { values: [entry] });
   entry.$parent = container;
-  modeling.updateModdleProperties(element, owner, { extensionElements: container });
+  modeling.updateModdleProperties(element, settingsOwner, { extensionElements: container });
 }
 
-export function updateTogether(commandStack, updates) {
+export function executePropertyUpdatesAsOneCommand(commandStack, updates) {
   commandStack.execute("properties-panel.multi-command-executor", updates.map(([element, properties, moddleElement]) => ({
     cmd: moddleElement ? "element.updateModdleProperties" : "element.updateProperties",
     context: { element, properties, moddleElement },
   })));
 }
 
-export function workflowProcess(object) {
+export function findOwningProcess(object) {
   if (object?.$type === "bpmn:Participant") return object.processRef;
   for (let current = object; current; current = current.$parent) {
     if (current.$type === "bpmn:Process") return current;
   }
 }
 
-export function* processElements(container) {
+export function* walkProcessFlowElements(container) {
   for (const element of container.flowElements ?? []) {
     yield element;
-    if (element.flowElements) yield* processElements(element);
+    if (element.flowElements) yield* walkProcessFlowElements(element);
   }
 }
 
@@ -67,10 +67,10 @@ export function displayName(object) {
   return object?.name || object?.id || "";
 }
 
-const variableKeys = new WeakMap();
+const listItemKeys = new WeakMap();
 let nextKey = 0;
 
 export function itemKey(item) {
-  if (!variableKeys.has(item)) variableKeys.set(item, ++nextKey);
-  return variableKeys.get(item);
+  if (!listItemKeys.has(item)) listItemKeys.set(item, ++nextKey);
+  return listItemKeys.get(item);
 }

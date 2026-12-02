@@ -7,11 +7,11 @@ import {
   BpmnPropertiesPanelModule,
   BpmnPropertiesProviderModule,
 } from "bpmn-js-properties-panel";
-import customPropertiesProvider from "./workflow/properties/CustomPropertiesProvider";
-import { workflowModdleExtensions } from "./workflow/moddle/workflowTypes";
+import workflowPropertiesProvider from "./workflow/properties/WorkflowPropertiesProvider";
+import { workflowModdleExtensions } from "./workflow/moddle/workflowModdleTypes";
 import {
   label,
-  workflowProcess,
+  findOwningProcess,
 } from "./workflow/properties/utils/propertyHelpers";
 import { validateWorkflow } from "./workflow/validation/workflowValidator";
 
@@ -35,7 +35,7 @@ const modeler = new BpmnModeler({
     BpmnPropertiesPanelModule,
     BpmnPropertiesProviderModule,
     { workflowCatalogs: ["value", catalogs] },
-    customPropertiesProvider,
+    workflowPropertiesProvider,
   ],
 });
 
@@ -188,7 +188,7 @@ downloadButton.addEventListener("click", async () => {
     const link = document.createElement("a");
     link.href = url;
     const root = modeler.get("canvas").getRootElement();
-    const process = workflowProcess(root.businessObject);
+    const process = findOwningProcess(root.businessObject);
     link.download = `${process?.id || "workflow"}.bpmn`;
     link.click();
 

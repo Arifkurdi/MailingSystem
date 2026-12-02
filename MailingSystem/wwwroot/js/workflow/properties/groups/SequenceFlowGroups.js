@@ -3,7 +3,7 @@ import {
   CONDITION_LANGUAGE, conditionOperators, hasOperand, readCondition, supportsConditions, supportsDefault,
 } from "../../validation/conditions";
 import { parseLiteral, visibleVariables } from "../../validation/variables";
-import { property } from "../entries/PropertyEntry";
+import { createPropertyEntry } from "../entries/PropertyEntry";
 import { variableValueConfig } from "../entries/VariableValueEntry";
 import { createChild, displayName, label, options } from "../utils/propertyHelpers";
 import { group, identityEntries } from "./IdentityGroup";
@@ -29,11 +29,11 @@ export function SequenceFlowGroups(element, services) {
   };
   const flowEntries = [
     ...identityEntries("flow", flow, label("Flow ID", "معرّف المسار"), label("Name", "الاسم")),
-    property("flow-source", label("Source", "المصدر"), { type: "readonly", read: () => displayName(source) }),
-    property("flow-target", label("Target", "الوجهة"), { type: "readonly", read: () => displayName(flow.targetRef) }),
+    createPropertyEntry("flow-source", label("Source", "المصدر"), { type: "readonly", read: () => displayName(source) }),
+    createPropertyEntry("flow-target", label("Target", "الوجهة"), { type: "readonly", read: () => displayName(flow.targetRef) }),
   ];
   if (supportsDefault(source)) {
-    flowEntries.push(property("flow-is-default", label("Is default", "مسار افتراضي"), {
+    flowEntries.push(createPropertyEntry("flow-is-default", label("Is default", "مسار افتراضي"), {
       type: "checkbox",
       disabled: !isDefault && Boolean(flow.conditionExpression),
       description: flow.conditionExpression
@@ -44,7 +44,7 @@ export function SequenceFlowGroups(element, services) {
     }));
   }
   const conditions = [
-    property("flow-condition-type", label("Condition type", "نوع الشرط"), {
+    createPropertyEntry("flow-condition-type", label("Condition type", "نوع الشرط"), {
       type: "select", choices: options(modeOptions), empty: false,
       disabled: modeOptions.length === 1,
       description: condition.mode === "external"
@@ -62,7 +62,7 @@ export function SequenceFlowGroups(element, services) {
     group("workflow-conditions", label("Transition conditions", "شروط الانتقال"), conditions, true),
   ];
   if (condition.mode === "expression" && canEdit) {
-    conditions.push(property("flow-condition-combine", label("Combine rules", "طريقة جمع الشروط"), {
+    conditions.push(createPropertyEntry("flow-condition-combine", label("Combine rules", "طريقة جمع الشروط"), {
       type: "select", empty: false,
       choices: options([["and", "AND", "و (AND)"], ["or", "OR", "أو (OR)"]]),
       read: () => condition.combine,
@@ -95,20 +95,20 @@ function rulesGroup(flow, condition, variables, writeCondition) {
       const variable = variables.get(rule.field);
       const changeRule = (patch) => change((rules) => rules.map((item, i) => i === index ? { ...item, ...patch } : item));
       const entries = [
-        property(`${id}-field`, label("Condition field", "حقل الشرط"), {
+        createPropertyEntry(`${id}-field`, label("Condition field", "حقل الشرط"), {
           type: "select", choices,
           description: choices.length ? undefined : label("Add process variables first.", "أضف متغيرات العملية أولاً."),
           read: () => rule.field,
           write: (field) => changeRule({ field, operator: conditionOperators(variables.get(field))[0]?.value, value: undefined }),
         }),
-        property(`${id}-operator`, label("Operator", "العملية"), {
+        createPropertyEntry(`${id}-operator`, label("Operator", "العملية"), {
           type: "select", empty: false, choices: conditionOperators(variable),
           read: () => rule.operator,
           write: (operator) => changeRule({ operator, value: undefined }),
         }),
       ];
       if (variable && hasOperand(rule.operator)) {
-        entries.push(property(`${id}-value`, label("Condition value", "قيمة الشرط"), {
+        entries.push(createPropertyEntry(`${id}-value`, label("Condition value", "قيمة الشرط"), {
           ...variableValueConfig(variable),
           commitInvalid: true,
           read: () => rule.value === undefined ? "" : String(rule.value),

@@ -5,13 +5,13 @@ import {
   ownerOptions,
   priorities,
 } from "../../catalogs";
-import { PROCESS_SETTINGS, VARIABLE } from "../../moddle/workflowTypes";
+import { PROCESS_SETTINGS, VARIABLE } from "../../moddle/workflowModdleTypes";
 import {
   processVariables,
   variableNameError,
   variableTypes,
 } from "../../validation/variables";
-import { itemField, property, settingsField } from "../entries/PropertyEntry";
+import { createModdleItemEntry, createPropertyEntry, createSettingsEntry } from "../entries/PropertyEntry";
 import { variableValueConfig } from "../entries/VariableValueEntry";
 import {
   createChild,
@@ -19,19 +19,19 @@ import {
   getSettings,
   itemKey,
   label,
-  processElements,
+  walkProcessFlowElements,
   updateSettings,
 } from "../utils/propertyHelpers";
 import { group, identityEntries, nativeProperty } from "./IdentityGroup";
 
 export function ProcessGroup(process, catalogs) {
   const context = {
-    owner: process,
+    settingsOwner: process,
     settingsType: PROCESS_SETTINGS,
     prefix: "process",
   };
   const field = (name, en, ar, config) =>
-    settingsField(context, name, label(en, ar), config);
+    createSettingsEntry(context, name, label(en, ar), config);
   return group(
     "workflow-process",
     label("Process", "العملية"),
@@ -87,7 +87,7 @@ export function ProcessGroup(process, catalogs) {
 
 export function VariablesGroup(element, process, services) {
   const variables = processVariables(process);
-  const scopes = [...processElements(process)].filter((item) =>
+  const scopes = [...walkProcessFlowElements(process)].filter((item) =>
     item.$instanceOf("bpmn:SubProcess"),
   );
   const scopeOptions = [
@@ -123,7 +123,7 @@ export function VariablesGroup(element, process, services) {
     items: variables.map((variable) => {
       const id = `workflow-variable-${itemKey(variable)}`;
       const field = (name, en, ar, config) =>
-        itemField(id, variable, name, label(en, ar), config);
+        createModdleItemEntry(id, variable, name, label(en, ar), config);
       const entries = [
         field("name", "Variable name", "اسم المتغير", {
           validate: (name) => variableNameError(name, variables, variable),
@@ -132,7 +132,7 @@ export function VariablesGroup(element, process, services) {
           type: "select",
           empty: false,
           choices: variableTypes(),
-          patch: (dataType) => ({ dataType, defaultValue: undefined }),
+          buildSettingsUpdate: (dataType) => ({ dataType, defaultValue: undefined }),
         }),
       ];
       if (variable.dataType === "enum") {
@@ -154,7 +154,7 @@ export function VariablesGroup(element, process, services) {
           variableValueConfig(variable),
         ),
         field("required", "Required", "مطلوب", { type: "checkbox" }),
-        property(`${id}-scope`, label("Scope", "النطاق"), {
+        createPropertyEntry(`${id}-scope`, label("Scope", "النطاق"), {
           type: "select",
           empty: false,
           choices: scopeOptions,

@@ -1,44 +1,44 @@
-import { property } from "../entries/PropertyEntry";
+import { createPropertyEntry } from "../entries/PropertyEntry";
 import { createChild, label } from "../utils/propertyHelpers";
 
 export function group(id, text, entries, shouldOpen = false) {
   return { id, label: text, entries, shouldOpen };
 }
 
-export function nativeProperty(id, owner, name, text, config = {}) {
-  return property(id, text, {
-    ...config,
-    read: () => owner.get(name),
+export function nativeProperty(id, businessObject, name, text, entryOptions = {}) {
+  return createPropertyEntry(id, text, {
+    ...entryOptions,
+    read: () => businessObject.get(name),
     write: (value, { modeling, commandStack }, element) => {
-      if (owner === element.businessObject) {
+      if (businessObject === element.businessObject) {
         modeling.updateProperties(element, { [name]: value });
       } else if (name === "id") {
         commandStack.execute("properties-panel.multi-command-executor", [
-          { cmd: "id.updateClaim", context: { id: owner.id, element: owner, claiming: false } },
-          { cmd: "element.updateModdleProperties", context: { element, moddleElement: owner, properties: { id: value } } },
-          { cmd: "id.updateClaim", context: { id: value, element: owner, claiming: true } },
+          { cmd: "id.updateClaim", context: { id: businessObject.id, element: businessObject, claiming: false } },
+          { cmd: "element.updateModdleProperties", context: { element, moddleElement: businessObject, properties: { id: value } } },
+          { cmd: "id.updateClaim", context: { id: value, element: businessObject, claiming: true } },
         ]);
       } else {
-        modeling.updateModdleProperties(element, owner, { [name]: value });
+        modeling.updateModdleProperties(element, businessObject, { [name]: value });
       }
     },
   });
 }
 
-export function identityEntries(prefix, owner, idLabel, nameLabel) {
-  const documentation = () => owner.documentation?.find((item) => item.textFormat === "text/plain");
+export function identityEntries(prefix, businessObject, idLabel, nameLabel) {
+  const documentation = () => businessObject.documentation?.find((item) => item.textFormat === "text/plain");
   return [
-    nativeProperty(`${prefix}-id`, owner, "id", idLabel, {
+    nativeProperty(`${prefix}-id`, businessObject, "id", idLabel, {
       validate: (value) => {
         if (!/^[_\p{L}][\p{L}\p{N}\p{M}_.-]*$/u.test(value ?? "")) {
           return label("Enter a valid BPMN identifier.", "أدخل معرّف BPMN صالحاً.");
         }
-        const assigned = owner.$model.ids.assigned(value);
-        if (assigned && assigned !== owner) return label("This ID is already in use.", "هذا المعرّف مستخدم بالفعل.");
+        const assigned = businessObject.$model.ids.assigned(value);
+        if (assigned && assigned !== businessObject) return label("This ID is already in use.", "هذا المعرّف مستخدم بالفعل.");
       },
     }),
-    nativeProperty(`${prefix}-name`, owner, "name", nameLabel),
-    property(`${prefix}-description`, label("Description", "الوصف"), {
+    nativeProperty(`${prefix}-name`, businessObject, "name", nameLabel),
+    createPropertyEntry(`${prefix}-description`, label("Description", "الوصف"), {
       type: "textarea",
       read: () => documentation()?.text,
       write: (text, { modeling, moddle }, element) => {
@@ -47,9 +47,9 @@ export function identityEntries(prefix, owner, idLabel, nameLabel) {
           modeling.updateModdleProperties(element, existing, { text });
           return;
         }
-        const values = (owner.documentation ?? []).filter((item) => item !== existing);
-        if (text) values.push(createChild(moddle, owner, "bpmn:Documentation", { text }));
-        modeling.updateModdleProperties(element, owner, { documentation: values });
+        const values = (businessObject.documentation ?? []).filter((item) => item !== existing);
+        if (text) values.push(createChild(moddle, businessObject, "bpmn:Documentation", { text }));
+        modeling.updateModdleProperties(element, businessObject, { documentation: values });
       },
     }),
   ];

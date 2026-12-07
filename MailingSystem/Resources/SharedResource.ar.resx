@@ -36,14 +36,29 @@
   <data name="WorkflowCanvas" xml:space="preserve">
     <value>لوحة تصميم سير العمل</value>
   </data>
+  <data name="WorkflowProperties" xml:space="preserve">
+    <value>الخصائص</value>
+  </data>
   <data name="WorkflowCanvasHint" xml:space="preserve">
     <value>أضف خطوات سير العمل واربطها على لوحة التصميم.</value>
   </data>
   <data name="NewWorkflowDiagram" xml:space="preserve">
     <value>مخطط جديد</value>
   </data>
+  <data name="ConfirmNewWorkflowDiagram" xml:space="preserve">
+    <value>هل تريد بدء مخطط جديد؟</value>
+  </data>
+  <data name="NewWorkflowProgressWarning" xml:space="preserve">
+    <value>سيؤدي بدء مخطط جديد إلى فقدان أي تغييرات غير محفوظة في المخطط الحالي.</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>إلغاء</value>
+  </data>
   <data name="DownloadWorkflowBpmn" xml:space="preserve">
     <value>تنزيل ملف BPMN</value>
+  </data>
+  <data name="OpenWorkflowBpmn" xml:space="preserve">
+    <value>فتح ملف BPMN</value>
   </data>
   <data name="MainNavigation" xml:space="preserve">
     <value>التنقل الرئيسي</value>

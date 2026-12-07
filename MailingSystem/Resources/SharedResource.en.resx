@@ -33,14 +33,29 @@
   <data name="WorkflowCanvas" xml:space="preserve">
     <value>Workflow canvas</value>
   </data>
+  <data name="WorkflowProperties" xml:space="preserve">
+    <value>Properties</value>
+  </data>
   <data name="WorkflowCanvasHint" xml:space="preserve">
     <value>Add and connect workflow steps on the canvas.</value>
   </data>
   <data name="NewWorkflowDiagram" xml:space="preserve">
     <value>New diagram</value>
   </data>
+  <data name="ConfirmNewWorkflowDiagram" xml:space="preserve">
+    <value>Start a new diagram?</value>
+  </data>
+  <data name="NewWorkflowProgressWarning" xml:space="preserve">
+    <value>Starting a new diagram will discard any unsaved changes to the current diagram.</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
   <data name="DownloadWorkflowBpmn" xml:space="preserve">
     <value>Download BPMN</value>
+  </data>
+  <data name="OpenWorkflowBpmn" xml:space="preserve">
+    <value>Open BPMN</value>
   </data>
   <data name="MainNavigation" xml:space="preserve">
     <value>Main navigation</value>

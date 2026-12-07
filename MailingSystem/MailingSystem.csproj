@@ -6,8 +6,8 @@
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
-    <!-- The editor bundle can be regenerated while the development server is running. -->
-    <CompressionExcludePatterns>$(CompressionExcludePatterns);**/mail-editor.bundle.js</CompressionExcludePatterns>
+    <!-- These bundles can be regenerated while the development server is running. -->
+    <CompressionExcludePatterns>$(CompressionExcludePatterns);**/mail-editor.bundle.js;**/workflow-designer.js;**/workflow-designer.css</CompressionExcludePatterns>
   </PropertyGroup>
 
   <ItemGroup>

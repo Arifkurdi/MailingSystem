@@ -1,59 +1,51 @@
-using MailingSystem.Models;
-using MailingSystem.ViewModel;
-using Services.Interface;
+using MailingSystem.Core.DTOs;
+using MailingSystem.Core.Enums;
+using MailingSystem.Core.Interfaces;
 
 namespace MailingSystem.Tests.Controllers;
 
 internal sealed class StubMailService : IMailService
 {
-    public PaginatedResult<Mail> PageResult { get; init; } = new()
-    {
-        CurrentPage = 1,
-        PageSize = 15
-    };
-
-    public Mail? MailResult { get; init; }
-    public int? RequestedPage { get; private set; }
-    public int? RequestedPageSize { get; private set; }
+    public PagedResult<MailListItemDto> PageResult { get; init; } = new([], 0, 1, 15);
+    public MailDetailsDto? MailResult { get; init; }
+    public MailboxQueryDto? RequestedMailbox { get; private set; }
     public Guid? RequestedId { get; private set; }
-    public string? RequestedFolder { get; private set; }
+    public Guid? RequestedUserId { get; private set; }
 
-    public Task<PaginatedResult<Mail>> GetInboxPaginatedAsync(int page, int pageSize)
-        => GetPage("Inbox", page, pageSize);
-
-    public Task<PaginatedResult<Mail>> GetSentPaginatedAsync(int page, int pageSize)
-        => GetPage("Sent", page, pageSize);
-
-    public Task<PaginatedResult<Mail>> GetArchivePaginatedAsync(int page, int pageSize)
-        => GetPage("Archive", page, pageSize);
-
-    public Task<PaginatedResult<Mail>> GetDraftsPaginatedAsync(int page, int pageSize)
-        => GetPage("Drafts", page, pageSize);
-
-    private Task<PaginatedResult<Mail>> GetPage(string folder, int page, int pageSize)
+    public Task<PagedResult<MailListItemDto>> GetMailboxAsync(Guid userId, MailboxQueryDto query)
     {
-        RequestedFolder = folder;
-        RequestedPage = page;
-        RequestedPageSize = pageSize;
+        RequestedUserId = userId;
+        RequestedMailbox = query;
         return Task.FromResult(PageResult);
     }
 
-    public Task<Mail?> GetByIdAsync(Guid id)
+    public Task<MailDetailsDto?> GetByIdAsync(Guid mailId, Guid userId)
     {
-        RequestedId = id;
+        RequestedUserId = userId;
+        RequestedId = mailId;
         return Task.FromResult(MailResult);
     }
 
-    public Task<string> GetMailTitle(Guid id)
-    {
-        RequestedId = id;
-        return Task.FromResult(MailResult?.Id == id ? MailResult.Subject : string.Empty);
-    }
+    public Task<Guid> CreateDraftAsync(Guid senderId, ComposeMailDto dto) => throw new NotSupportedException();
+    public Task UpdateDraftAsync(Guid mailId, Guid senderId, ComposeMailDto dto) => throw new NotSupportedException();
+    public Task<Guid> SendAsync(Guid senderId, ComposeMailDto dto) => throw new NotSupportedException();
+    public Task SendDraftAsync(Guid mailId, Guid senderId, ComposeMailDto dto) => throw new NotSupportedException();
+    public Task DeleteDraftAsync(Guid mailId, Guid senderId) => throw new NotSupportedException();
+    public Task SetReadStatusAsync(Guid mailId, Guid userId, bool isRead) => throw new NotSupportedException();
+    public Task ArchiveAsync(Guid mailId, Guid userId, MailboxSide side) => throw new NotSupportedException();
+    public Task RestoreAsync(Guid mailId, Guid userId, MailboxSide side) => throw new NotSupportedException();
+    public Task<int> GetUnreadCountAsync(Guid userId) => throw new NotSupportedException();
+}
 
-    public Task<IReadOnlyList<Mail>> GetAllAsync() => throw new NotSupportedException();
+internal sealed class StubCurrentUser : ICurrentUser
+{
+    public Guid UserId { get; } = Guid.NewGuid();
+}
 
-    public Task<IReadOnlyDictionary<string, int>> GetUnreadCountsAsync()
-        => Task.FromResult<IReadOnlyDictionary<string, int>>(new Dictionary<string, int>());
-
-    public Task CreateAsync(CreateMailViewModel model) => throw new NotSupportedException();
+internal sealed class StubUserDirectory(UserDto? user = null) : IUserService
+{
+    public Task<bool> IsActiveAsync(Guid id) => Task.FromResult(user?.Id == id);
+    public Task<UserDto?> GetByIdAsync(Guid id) => Task.FromResult(user?.Id == id ? user : null);
+    public Task<IReadOnlyList<UserDto>> SearchAsync(string? searchTerm) => throw new NotSupportedException();
+    public Task<IReadOnlyList<UserDto>> GetByOrganizationalUnitAsync(Guid unitId) => throw new NotSupportedException();
 }

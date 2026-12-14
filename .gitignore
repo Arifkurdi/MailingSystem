@@ -5,3 +5,8 @@ riderModule.iml
 /_ReSharper.Caches/
 node_modules/
 dist/
+mailing.db
+mailing.db-wal
+mailing.db-shm
+mailing.db-journal
+docs/

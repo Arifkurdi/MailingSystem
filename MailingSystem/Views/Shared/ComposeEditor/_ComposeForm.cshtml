@@ -1,12 +1,27 @@
 @model ViewModel.ComposeViewModel
+@using MailingSystem.Core.Enums
 @{
     var idPrefix = ViewData["ComposeIdPrefix"] as string ?? "composePage";
-    var title = Model.ReplyToId == Guid.Empty
+    var title = Model.Draft?.Title ?? (Model.ReplyToId == Guid.Empty
         ? string.Empty
-        : Localizer["ReplyToMessageTitle", Model.ReplyToTitle].Value;
+        : Localizer["ReplyToMessageTitle", Model.ReplyToTitle].Value);
+    var draftRecipients = Model.Draft?.Recipients ?? [];
 }
 
-<form id="@(idPrefix)Form" class="compose-form">
+<form id="@(idPrefix)Form" class="compose-form" method="post"
+      asp-controller="Mail" asp-action="Send"
+      data-drafts-url="@Url.Action("CreateDraft", "Mail")"
+      data-compose-url="@Url.Action("Compose", "Home", new { id = "" })"
+      data-compose-draft-url="@Url.Action("ComposeDraft", "Home", new { id = "" })"
+      data-draft-id="@Model.Draft?.Id"
+      data-sent-message="@Localizer["ComposeSent"]"
+      data-saved-message="@Localizer["ComposeDraftSaved"]"
+      data-deleted-message="@Localizer["ComposeDraftDeleted"]"
+      data-error-message="@Localizer["ComposeRequestFailed"]"
+      data-draft-unavailable-message="@Localizer["ComposeDraftUnavailable"]"
+      data-subject-required="@Localizer["ComposeSubjectRequired"]"
+      data-body-required="@Localizer["ComposeBodyRequired"]"
+      data-recipient-required="@Localizer["ComposeRecipientRequired"]">
     <input type="hidden" name="ReplyToId" value="@(Model.ReplyToId == Guid.Empty ? "" : Model.ReplyToId.ToString())" />
 
     <div class="compose-envelope">
@@ -16,43 +31,85 @@
                    value="@title" aria-label="@Localizer["Title"]" />
         </div>
 
-        <div class="compose-field">
+        <environment include="Development">
+            <div class="compose-field">
+                <label for="@(idPrefix)WorkflowVersion">@Localizer["ComposeWorkflow"]</label>
+                <select id="@(idPrefix)WorkflowVersion" name="WorkflowVersionId" disabled
+                        data-templates-url="@Url.Action("GetAll", "WorkflowTemplates")"
+                        data-version-label="@Localizer["WorkflowVersionNumber", "{0}"]"
+                        data-confirm-clear="@Localizer["ComposeConfirmWorkflowRecipients"]"
+                        data-unavailable="@Localizer["ComposeWorkflowUnavailable"]"
+                        data-load-error="@Localizer["ComposeWorkflowLoadFailed"]"
+                        aria-describedby="@(idPrefix)WorkflowAvailability">
+                    <option value="">@Localizer["ComposeWithoutWorkflow"]</option>
+                    @if (Model.Draft?.SelectedWorkflowVersionId is Guid selectedVersion)
+                    {
+                        <option value="@selectedVersion" selected disabled>@Localizer["ComposeUnavailableWorkflowOption"]</option>
+                    }
+                </select>
+                <small id="@(idPrefix)WorkflowAvailability" class="compose-workflow-availability text-body-secondary"
+                       role="status" hidden></small>
+            </div>
+        </environment>
+
+        <div class="compose-field" data-compose-recipients>
             <label for="@(idPrefix)ToInput">@Localizer["Recipient"]</label>
             <select id="@(idPrefix)ToInput" name="To" class="recipient-select" multiple
                     data-placeholder="@Localizer["SelectRecipients"]"
-                    data-recipient-search-url="@Url.Content("~/api/recipients/search")"
+                    data-recipient-search-url="@Url.Content("~/api/users/search")"
                     data-no-results="@Localizer["NoRecipientsFound"]" data-loading="@Localizer["LoadingRecipients"]"
                     data-remove-title="@Localizer["RemoveRecipient"]" aria-label="@Localizer["Recipient"]">
-                @if (!string.IsNullOrWhiteSpace(Model.ReplyToAddress))
+                @if (Model.ReplyRecipient is { } replyRecipient)
                 {
-                    <option value="@Model.ReplyToAddress" data-email="@Model.ReplyToAddress" selected>@Model.ReplyToAddress</option>
+                    <option value="@replyRecipient.Id" data-email="@replyRecipient.Email" selected>@replyRecipient.FullName</option>
+                }
+                @foreach (var recipient in draftRecipients.Where(recipient => recipient.Type == RecipientType.To))
+                {
+                    <option value="@recipient.UserId" data-email="@recipient.Email" selected>@recipient.FullName</option>
+                }
+            </select>
+            @if (Model.ReplyToId != Guid.Empty && Model.ReplyRecipient is null)
+            {
+                <small class="compose-reply-note text-body-secondary">@Localizer["ComposeReplyRecipientUnavailable", Model.ReplyToAddress]</small>
+            }
+        </div>
+
+        <div class="compose-field" data-compose-recipients>
+            <label for="@(idPrefix)CCInput">@Localizer["Cc"]</label>
+            <select id="@(idPrefix)CCInput" name="Cc" class="recipient-select" multiple
+                    data-placeholder="@Localizer["SelectCcRecipients"]"
+                    data-recipient-search-url="@Url.Content("~/api/users/search")"
+                    data-no-results="@Localizer["NoRecipientsFound"]" data-loading="@Localizer["LoadingRecipients"]"
+                    data-remove-title="@Localizer["RemoveRecipient"]" aria-label="@Localizer["Cc"]">
+                @foreach (var recipient in draftRecipients.Where(recipient => recipient.Type == RecipientType.Cc))
+                {
+                    <option value="@recipient.UserId" data-email="@recipient.Email" selected>@recipient.FullName</option>
                 }
             </select>
         </div>
 
         <div class="compose-field">
-            <label for="@(idPrefix)CCInput">@Localizer["Cc"]</label>
-            <select id="@(idPrefix)CCInput" name="Cc" class="recipient-select" multiple
-                    data-placeholder="@Localizer["SelectCcRecipients"]"
-                    data-recipient-search-url="@Url.Content("~/api/recipients/search")"
-                    data-no-results="@Localizer["NoRecipientsFound"]" data-loading="@Localizer["LoadingRecipients"]"
-                    data-remove-title="@Localizer["RemoveRecipient"]" aria-label="@Localizer["Cc"]"></select>
-        </div>
-
-        <div class="compose-field">
             <label for="@(idPrefix)Subject">@Localizer["Subject"]</label>
-            <input id="@(idPrefix)Subject" name="Subject" type="text" placeholder="@Localizer["SubjectPlaceholder"]"
-                   aria-label="@Localizer["Subject"]" />
+            <input id="@(idPrefix)Subject" name="Subject" type="text" maxlength="500"
+                   placeholder="@Localizer["SubjectPlaceholder"]" aria-label="@Localizer["Subject"]"
+                   value="@Model.Draft?.Subject" />
         </div>
 
     </div>
 
-    @await Html.PartialAsync("~/Views/Shared/ComposeEditor/_ComposeEditor.cshtml")
+    @await Html.PartialAsync("~/Views/Shared/ComposeEditor/_ComposeEditor.cshtml", Model.Draft?.Body ?? "")
+
+    <div class="compose-error alert alert-danger mx-3 my-2" role="alert" hidden></div>
 
     <div class="compose-footer">
-        <button type="button" class="btn btn-primary send-button">
+        <button type="submit" class="btn btn-primary send-button">
             <i class="bi bi-send-fill"></i>
-            @Localizer["Send"]
+            <span class="compose-send-label" data-ordinary-label="@Localizer["Send"]"
+                  data-workflow-label="@Localizer["ComposeSubmitWorkflow"]">@Localizer["Send"]</span>
+        </button>
+        <button type="button" class="btn btn-outline-danger compose-delete-draft-button"
+                hidden="@(Model.Draft is null)">
+            @Localizer["ComposeDeleteDraft"]
         </button>
         <button type="button" class="btn compose-draft-button" aria-label="@Localizer["SaveDraft"]"
                 title="@Localizer["SaveDraft"]">

@@ -1,14 +1,25 @@
 @model ViewModel.ComposeViewModel
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
 @{
     ViewData["Title"] = "Compose";
+    ViewData["UseWorkflowLayout"] = HostEnvironment.IsDevelopment();
+    var editingDraft = Model.Draft is not null;
+    var folder = editingDraft ? "Drafts" : "Inbox";
+    if (editingDraft)
+    {
+        ViewData["ActiveFolder"] = folder;
+        ViewData["MailboxSearch"] = Model.DraftFolderSearch;
+    }
 }
 
 <div class="compose-page">
     <div class="compose-page-heading">
-        <a asp-controller="Home" asp-action="Inbox" class="compose-back-link">
+        <a asp-controller="Home" asp-action="@folder"
+           asp-route-page="@(editingDraft && Model.DraftFolderPage > 1 ? Model.DraftFolderPage : (int?)null)"
+           asp-route-search="@Model.DraftFolderSearch" class="compose-back-link">
             <i class="bi @(CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft ? "bi-arrow-right" : "bi-arrow-left")"
                aria-hidden="true"></i>
-            @Localizer["BackToInbox"]
+            @Localizer["BackToFolder", Localizer[folder].Value]
         </a>
     </div>
 

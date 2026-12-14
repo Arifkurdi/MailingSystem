@@ -23,8 +23,8 @@ public class ErrorActionTests
             using var activity = hasActivity ? new Activity("error-test").Start() : null;
             var context = new DefaultHttpContext { TraceIdentifier = "request-123" };
             Controller controller = controllerName == "Home"
-                ? new HomeController(new StubMailService())
-                : new DetailsController(new StubMailService());
+                ? new HomeController(new StubMailService(), new StubCurrentUser(), new StubUserDirectory())
+                : new DetailsController(new StubMailService(), new StubCurrentUser());
             controller.ControllerContext = new ControllerContext { HttpContext = context };
 
             var result = controller is HomeController home

@@ -357,4 +357,413 @@
   <data name="EditorDeleteTable" xml:space="preserve">
     <value>حذف جدول</value>
   </data>
+ <data name="ComposeSent" xml:space="preserve">
+    <value>تم إرسال الرسالة</value>
+  </data>
+  <data name="ComposeDraftSaved" xml:space="preserve">
+    <value>تم حفظ المسودة</value>
+  </data>
+  <data name="ComposeDraftDeleted" xml:space="preserve">
+    <value>تم حذف المسودة</value>
+  </data>
+  <data name="ComposeDeleteDraft" xml:space="preserve">
+    <value>حذف المسودة</value>
+  </data>
+  <data name="ComposeRequestFailed" xml:space="preserve">
+    <value>تعذّر إكمال الطلب. حاول مرة أخرى.</value>
+  </data>
+  <data name="ComposeDraftUnavailable" xml:space="preserve">
+    <value>تغيّرت المسودة أو لم تعد متاحة.</value>
+  </data>
+  <data name="ComposeSubjectRequired" xml:space="preserve">
+    <value>أدخل موضوع الرسالة.</value>
+  </data>
+  <data name="ComposeBodyRequired" xml:space="preserve">
+    <value>أدخل نص الرسالة.</value>
+  </data>
+  <data name="ComposeRecipientRequired" xml:space="preserve">
+    <value>أضف مستلمًا واحدًا على الأقل في حقل «إلى».</value>
+  </data>
+  <data name="ComposeReplyRecipientUnavailable" xml:space="preserve">
+    <value>العنوان {0} غير متاح في دليل العناوين. اختر مستلمًا للمتابعة.</value>
+  </data>
+  <data name="SearchMailbox" xml:space="preserve">
+    <value>ابحث في هذا المجلد</value>
+  </data>
+  <data name="UnreadOnly" xml:space="preserve">
+    <value>غير المقروءة فقط</value>
+  </data>
+  <data name="AllMessages" xml:space="preserve">
+    <value>كل الرسائل</value>
+  </data>
+  <data name="NoMatchingMessages" xml:space="preserve">
+    <value>لا توجد رسائل تطابق خيارات التصفية.</value>
+  </data>
+  <data name="NoSubject" xml:space="preserve">
+    <value>بلا موضوع</value>
+  </data>
+  <data name="MarkRead" xml:space="preserve">
+    <value>وضع علامة كمقروءة</value>
+  </data>
+  <data name="MarkUnread" xml:space="preserve">
+    <value>وضع علامة كغير مقروءة</value>
+  </data>
+  <data name="RestoreToInbox" xml:space="preserve">
+    <value>استعادة إلى مجلد الوارد</value>
+  </data>
+  <data name="RestoreToSent" xml:space="preserve">
+    <value>استعادة إلى مجلد الرسائل المرسلة</value>
+  </data>
+  <data name="DevelopmentProfile" xml:space="preserve">
+    <value>مستخدم الاختبار</value>
+  </data>
+  <data name="SwitchDevelopmentProfile" xml:space="preserve">
+    <value>تبديل المستخدم</value>
+  </data>
+  <data name="WorkflowManagement" xml:space="preserve">
+    <value>إدارة سير العمل</value>
+  </data>
+  <data name="WorkflowCreate" xml:space="preserve">
+    <value>إنشاء سير عمل</value>
+  </data>
+  <data name="WorkflowSearch" xml:space="preserve">
+    <value>ابحث عن سير عمل…</value>
+  </data>
+  <data name="WorkflowEmpty" xml:space="preserve">
+    <value>لا توجد نتائج.</value>
+  </data>
+  <data name="WorkflowName" xml:space="preserve">
+    <value>اسم سير العمل</value>
+  </data>
+  <data name="WorkflowDescription" xml:space="preserve">
+    <value>الوصف</value>
+  </data>
+  <data name="WorkflowDraft" xml:space="preserve">
+    <value>مسودة</value>
+  </data>
+  <data name="WorkflowPublished" xml:space="preserve">
+    <value>منشور</value>
+  </data>
+  <data name="WorkflowSuperseded" xml:space="preserve">
+    <value>استُبدل بإصدار أحدث</value>
+  </data>
+  <data name="WorkflowStatus" xml:space="preserve">
+    <value>الحالة</value>
+  </data>
+  <data name="WorkflowActions" xml:space="preserve">
+    <value>الإجراءات</value>
+  </data>
+  <data name="WorkflowActive" xml:space="preserve">
+    <value>نشط</value>
+  </data>
+  <data name="WorkflowDisabled" xml:space="preserve">
+    <value>غير نشط</value>
+  </data>
+  <data name="WorkflowEditDraft" xml:space="preserve">
+    <value>تعديل المسودة</value>
+  </data>
+  <data name="WorkflowViewPublished" xml:space="preserve">
+    <value>عرض الإصدار المنشور</value>
+  </data>
+  <data name="WorkflowViewVersion" xml:space="preserve">
+    <value>عرض الإصدار</value>
+  </data>
+  <data name="WorkflowHistory" xml:space="preserve">
+    <value>سجل الإصدارات</value>
+  </data>
+  <data name="WorkflowNewVersion" xml:space="preserve">
+    <value>إنشاء إصدار جديد</value>
+  </data>
+  <data name="WorkflowEnable" xml:space="preserve">
+    <value>تفعيل</value>
+  </data>
+  <data name="WorkflowDisable" xml:space="preserve">
+    <value>تعطيل</value>
+  </data>
+  <data name="WorkflowVersion" xml:space="preserve">
+    <value>الإصدار</value>
+  </data>
+  <data name="WorkflowVersionNumber" xml:space="preserve">
+    <value>الإصدار {0}</value>
+  </data>
+  <data name="WorkflowCreated" xml:space="preserve">
+    <value>تاريخ الإنشاء</value>
+  </data>
+  <data name="WorkflowSave" xml:space="preserve">
+    <value>حفظ المسودة</value>
+  </data>
+  <data name="WorkflowValidate" xml:space="preserve">
+    <value>تحقّق</value>
+  </data>
+  <data name="WorkflowBpmnFile" xml:space="preserve">
+    <value>ملف BPMN</value>
+  </data>
+  <data name="WorkflowPublish" xml:space="preserve">
+    <value>نشر</value>
+  </data>
+  <data name="ComposeWorkflow" xml:space="preserve">
+    <value>سير العمل</value>
+  </data>
+  <data name="ComposeWithoutWorkflow" xml:space="preserve">
+    <value>رسالة عادية</value>
+  </data>
+  <data name="ComposeUnavailableWorkflowOption" xml:space="preserve">
+    <value>سير العمل المختار سابقًا (غير متاح)</value>
+  </data>
+  <data name="ComposeWorkflowUnavailable" xml:space="preserve">
+    <value>سير العمل المختار غير متاح. اختر إصدارًا متاحًا أو اختر «رسالة عادية».</value>
+  </data>
+  <data name="ComposeWorkflowLoadFailed" xml:space="preserve">
+    <value>تعذّر تحميل خيارات سير العمل. أعد تحميل الصفحة للمحاولة مجددًا.</value>
+  </data>
+  <data name="ComposeConfirmWorkflowRecipients" xml:space="preserve">
+    <value>عند اختيار سير عمل، سيُزال المستلمون من حقلي «إلى» و«نسخة إلى». هل تريد المتابعة؟</value>
+  </data>
+  <data name="ComposeSubmitWorkflow" xml:space="preserve">
+    <value>تقديم الطلب</value>
+  </data>
+  <data name="WorkflowCurrentTask" xml:space="preserve">
+    <value>المهمة الحالية</value>
+  </data>
+  <data name="WorkflowStartedAt" xml:space="preserve">
+    <value>تاريخ البدء</value>
+  </data>
+  <data name="WorkflowCompletedAt" xml:space="preserve">
+    <value>تاريخ الإكمال</value>
+  </data>
+  <data name="WorkflowInstanceRunning" xml:space="preserve">
+    <value>قيد التنفيذ</value>
+  </data>
+  <data name="WorkflowInstanceWaiting" xml:space="preserve">
+    <value>في انتظار الموافقة</value>
+  </data>
+  <data name="WorkflowInstanceCompleted" xml:space="preserve">
+    <value>مكتمل</value>
+  </data>
+  <data name="WorkflowInstanceRejected" xml:space="preserve">
+    <value>مرفوض</value>
+  </data>
+  <data name="WorkflowInstanceCancelled" xml:space="preserve">
+    <value>مُلغى</value>
+  </data>
+  <data name="WorkflowInstanceFailed" xml:space="preserve">
+    <value>فشل التنفيذ</value>
+  </data>
+  <data name="WorkflowNavigation" xml:space="preserve">
+    <value>سير العمل</value>
+  </data>
+  <data name="WorkflowAdministration" xml:space="preserve">
+    <value>الإدارة</value>
+  </data>
+  <data name="WorkflowTasks" xml:space="preserve">
+    <value>مهام سير العمل</value>
+  </data>
+  <data name="WorkflowPendingTasks" xml:space="preserve">
+    <value>المهام المعلّقة</value>
+  </data>
+  <data name="WorkflowCompletedTasks" xml:space="preserve">
+    <value>المهام المكتملة</value>
+  </data>
+  <data name="WorkflowMyRequests" xml:space="preserve">
+    <value>طلباتي</value>
+  </data>
+  <data name="WorkflowPendingCount" xml:space="preserve">
+    <value>المهام المعلّقة: {0}</value>
+  </data>
+  <data name="WorkflowNoPendingTasks" xml:space="preserve">
+    <value>لا توجد مهام معلّقة.</value>
+  </data>
+  <data name="WorkflowNoCompletedTasks" xml:space="preserve">
+    <value>لا توجد مهام مكتملة.</value>
+  </data>
+  <data name="WorkflowNoRequests" xml:space="preserve">
+    <value>لا توجد طلبات سير عمل.</value>
+  </data>
+  <data name="WorkflowPagination" xml:space="preserve">
+    <value>التنقل بين الصفحات</value>
+  </data>
+  <data name="WorkflowInitiator" xml:space="preserve">
+    <value>مقدّم الطلب</value>
+  </data>
+  <data name="WorkflowTrackRequest" xml:space="preserve">
+    <value>تتبع الطلب</value>
+  </data>
+  <data name="WorkflowTaskDetails" xml:space="preserve">
+    <value>تفاصيل المهمة</value>
+  </data>
+  <data name="WorkflowAssignedUnit" xml:space="preserve">
+    <value>الإدارة المكلّفة</value>
+  </data>
+  <data name="WorkflowAssignedUser" xml:space="preserve">
+    <value>الموظف المكلّف</value>
+  </data>
+  <data name="WorkflowTaskOutcome" xml:space="preserve">
+    <value>النتيجة</value>
+  </data>
+  <data name="WorkflowTaskApproved" xml:space="preserve">
+    <value>تمت الموافقة</value>
+  </data>
+  <data name="WorkflowTaskRejected" xml:space="preserve">
+    <value>تم الرفض</value>
+  </data>
+  <data name="WorkflowTaskCompleted" xml:space="preserve">
+    <value>مكتملة</value>
+  </data>
+  <data name="WorkflowCompletedBy" xml:space="preserve">
+    <value>أكملها</value>
+  </data>
+  <data name="WorkflowTaskComment" xml:space="preserve">
+    <value>ملاحظات</value>
+  </data>
+  <data name="WorkflowTaskCommentOptional" xml:space="preserve">
+    <value>ملاحظات (اختيارية)</value>
+  </data>
+  <data name="WorkflowApproveTask" xml:space="preserve">
+    <value>موافقة</value>
+  </data>
+  <data name="WorkflowRejectTask" xml:space="preserve">
+    <value>رفض</value>
+  </data>
+  <data name="WorkflowCompleteTask" xml:space="preserve">
+    <value>إكمال</value>
+  </data>
+  <data name="WorkflowTaskConfirm" xml:space="preserve">
+    <value>هل تريد تأكيد هذا الإجراء؟</value>
+  </data>
+  <data name="WorkflowTaskRefresh" xml:space="preserve">
+    <value>ربما تغيّرت حالة المهمة. أعد تحميل الصفحة ثم حاول مجددًا.</value>
+  </data>
+  <data name="WorkflowTaskActionFailed" xml:space="preserve">
+    <value>تعذّر تنفيذ الإجراء على المهمة.</value>
+  </data>
+  <data name="WorkflowTaskActionsUnavailable" xml:space="preserve">
+    <value>لا تتوفر إجراءات لهذه المهمة.</value>
+  </data>
+  <data name="WorkflowTracking" xml:space="preserve">
+    <value>تتبع سير العمل</value>
+  </data>
+  <data name="WorkflowTrackingDiagram" xml:space="preserve">
+    <value>مخطط تنفيذ سير العمل</value>
+  </data>
+  <data name="WorkflowTrackingUnavailable" xml:space="preserve">
+    <value>المخطط غير متاح. يمكنك الاطلاع على سجل التنفيذ أدناه.</value>
+  </data>
+  <data name="WorkflowTrackingExecuted" xml:space="preserve">
+    <value>المسار المتّبع</value>
+  </data>
+  <data name="WorkflowTrackingCurrent" xml:space="preserve">
+    <value>المهمة الحالية</value>
+  </data>
+  <data name="WorkflowExecutionHistory" xml:space="preserve">
+    <value>سجل التنفيذ</value>
+  </data>
+  <data name="WorkflowShowTechnicalEvents" xml:space="preserve">
+    <value>عرض الانتقالات التقنية</value>
+  </data>
+  <data name="WorkflowNoHistory" xml:space="preserve">
+    <value>لا توجد أحداث في سجل التنفيذ.</value>
+  </data>
+  <data name="WorkflowSystemActor" xml:space="preserve">
+    <value>النظام</value>
+  </data>
+  <data name="WorkflowEventInstanceStarted" xml:space="preserve">
+    <value>تم تقديم الطلب</value>
+  </data>
+  <data name="WorkflowEventNodeEntered" xml:space="preserve">
+    <value>تم الوصول إلى الخطوة</value>
+  </data>
+  <data name="WorkflowEventTaskCreated" xml:space="preserve">
+    <value>تم إنشاء المهمة</value>
+  </data>
+  <data name="WorkflowEventTaskCompleted" xml:space="preserve">
+    <value>تم إكمال المهمة</value>
+  </data>
+  <data name="WorkflowEventTransitionTaken" xml:space="preserve">
+    <value>تم الانتقال</value>
+  </data>
+  <data name="WorkflowEventInstanceCompleted" xml:space="preserve">
+    <value>اكتمل الطلب</value>
+  </data>
+  <data name="WorkflowEventInstanceRejected" xml:space="preserve">
+    <value>تم رفض الطلب</value>
+  </data>
+  <data name="WorkflowEventInstanceCancelled" xml:space="preserve">
+    <value>تم إلغاء الطلب</value>
+  </data>
+  <data name="WorkflowEventInstanceFailed" xml:space="preserve">
+    <value>فشل التنفيذ</value>
+  </data>
+  <data name="WorkflowEventTaskCancelled" xml:space="preserve">
+    <value>تم إلغاء المهمة</value>
+  </data>
+  <data name="WorkflowAudit" xml:space="preserve">
+    <value>سجل التدقيق</value>
+  </data>
+  <data name="RequesterTrackingNeedsAction" xml:space="preserve">
+    <value>طلبك في انتظار مراجعتك. افتح المهمة للمتابعة.</value>
+  </data>
+  <data name="RequesterTrackingRunning" xml:space="preserve">
+    <value>طلبك قيد التنفيذ. لا يلزمك اتخاذ أي إجراء الآن.</value>
+  </data>
+  <data name="RequesterTrackingWaiting" xml:space="preserve">
+    <value>طلبك في انتظار المراجعة. لا يلزمك اتخاذ أي إجراء الآن.</value>
+  </data>
+  <data name="RequesterTrackingCompleted" xml:space="preserve">
+    <value>اكتمل طلبك. لا يلزمك اتخاذ أي إجراء آخر.</value>
+  </data>
+  <data name="RequesterTrackingRejected" xml:space="preserve">
+    <value>رُفض طلبك. لا يلزمك اتخاذ أي إجراء آخر بشأنه.</value>
+  </data>
+  <data name="RequesterTrackingCancelled" xml:space="preserve">
+    <value>أُلغي طلبك. لا يلزمك اتخاذ أي إجراء آخر.</value>
+  </data>
+  <data name="RequesterTrackingFailed" xml:space="preserve">
+    <value>توقّف تنفيذ طلبك قبل اكتماله. لا يلزمك اتخاذ أي إجراء هنا.</value>
+  </data>
+  <data name="RequesterTrackingOpenTask" xml:space="preserve">
+    <value>فتح المهمة</value>
+  </data>
+  <data name="RequesterTrackingLatest" xml:space="preserve">
+    <value>آخر تحديث</value>
+  </data>
+  <data name="RequesterTrackingReason" xml:space="preserve">
+    <value>سبب القرار</value>
+  </data>
+  <data name="RequesterTrackingActivity" xml:space="preserve">
+    <value>النشاط</value>
+  </data>
+  <data name="RequesterTrackingFullHistory" xml:space="preserve">
+    <value>عرض السجل الكامل</value>
+  </data>
+  <data name="RequesterTrackingWaitingForReview" xml:space="preserve">
+    <value>في انتظار المراجعة</value>
+  </data>
+  <data name="RequesterTrackingUtc" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="DevelopmentProfileUnavailable" xml:space="preserve">
+    <value>المستخدم الحالي غير متاح</value>
+  </data>
+  <data name="DevelopmentProfileSwitching" xml:space="preserve">
+    <value>جارٍ تبديل صندوق البريد…</value>
+  </data>
+  <data name="DevelopmentProfileSwitchFailed" xml:space="preserve">
+    <value>تعذّر تبديل صندوق البريد. ما زلت تستخدم صندوق البريد السابق.</value>
+  </data>
+  <data name="MailColumnFrom" xml:space="preserve">
+    <value>من</value>
+  </data>
+  <data name="MailColumnTo" xml:space="preserve">
+    <value>إلى</value>
+  </data>
+  <data name="MailColumnDate" xml:space="preserve">
+    <value>التاريخ</value>
+  </data>
+  <data name="MailListSeparator" xml:space="preserve">
+    <value>، </value>
+  </data>
+  <data name="MailNotificationPreview" xml:space="preserve">
+    <value>إشعار</value>
+  </data>
+ 
 </root>

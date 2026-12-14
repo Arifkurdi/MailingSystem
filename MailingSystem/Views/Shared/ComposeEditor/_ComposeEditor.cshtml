@@ -1,3 +1,4 @@
+@model string
 @{
     var tableGroups = new (string Label, (string Command, string Label, string ShortLabel)[] Actions)[]
     {
@@ -119,5 +120,5 @@
 
     <div class="mail-editor-content"></div>
 
-    <input type="hidden" name="Body" class="mail-editor-output" />
+    <input type="hidden" name="Body" class="mail-editor-output" value="@Model" />
 </div>

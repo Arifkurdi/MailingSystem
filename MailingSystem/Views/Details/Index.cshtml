@@ -1,59 +1,139 @@
 @model MailingSystem.ViewModel.MailViewModel
+@using MailingSystem.Core.Enums
 
 @{
     ViewData["Title"] = "Mail Details";
     ViewData["ActiveFolder"] = Model.FolderName;
-    var isRtl = CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft;
-    var backIcon = isRtl ? "bi-arrow-right" : "bi-arrow-left";
+    ViewData["MailboxSearch"] = Model.Search;
+    ViewData["MailboxUnreadOnly"] = Model.UnreadOnly;
+    var backIcon = CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft ? "bi-arrow-right" : "bi-arrow-left";
+    var mail = Model.Mail;
+    ViewData["UseWorkflowLayout"] = mail.Workflow is not null;
+    var date = mail.SentAt ?? mail.CreatedAt;
+    var subject = string.IsNullOrWhiteSpace(mail.Subject) ? Localizer["NoSubject"].Value : mail.Subject;
+    var to = string.Join(", ", mail.Recipients.Where(recipient => recipient.Type == RecipientType.To).Select(recipient => recipient.FullName));
+    var cc = string.Join(", ", mail.Recipients.Where(recipient => recipient.Type == RecipientType.Cc).Select(recipient => recipient.FullName));
+    var inArchive = Model.FolderName == nameof(MailFolder.Archive);
+    var archiveSide = Model.IsSender && (Model.FolderName == nameof(MailFolder.Sent) || !Model.IsRecipient)
+        ? MailboxSide.Sender : MailboxSide.Recipient;
+    var mailboxRoute = new Dictionary<string, string>
+    {
+        ["page"] = Model.FolderPage.ToString(CultureInfo.InvariantCulture),
+    };
+    if (Model.Search is { Length: > 0 }) mailboxRoute["search"] = Model.Search;
+    if (Model.UnreadOnly) mailboxRoute["unreadOnly"] = "true";
+    var actionRoute = new Dictionary<string, string>(mailboxRoute)
+    {
+        ["id"] = mail.Id.ToString(),
+        ["folder"] = Model.FolderName,
+    };
 }
+
 <div class="mail-details">
-    
-    <!-- Message -->
     <article class="message-card">
-        <!-- Toolbar -->
         <div class="details-toolbar">
-            <a asp-controller="Home" asp-action="@Model.FolderAction" asp-route-page="@Model.FolderPage" class="back-button action-button">
+            <a asp-controller="Home" asp-action="@Model.FolderName" asp-all-route-data="@mailboxRoute" class="back-button action-button">
                 <i class="bi @backIcon" aria-hidden="true"></i>
                 <span>@Localizer["BackToFolder", Localizer[Model.FolderName].Value]</span>
             </a>
 
             <div class="toolbar-actions">
-                <a asp-controller="Home" asp-action="Compose" asp-route-id="@Model.Mail.Id"
-                   class="action-button" aria-label="@Localizer["Reply"]" title="@Localizer["Reply"]">
-                    <i class="bi bi-reply" aria-hidden="true"></i>
-                </a>
-                <a asp-controller="" asp-action="" asp-route-id="@Model.Mail.Id" asp-route-page="" class="action-button">
-                    <i class="bi bi-send-arrow-up"></i>
-                </a>
-                
+                @if (Model.IsRecipient)
+                {
+                    <a asp-controller="Home" asp-action="Compose" asp-route-id="@mail.Id" class="action-button">
+                        <i class="bi bi-reply" aria-hidden="true"></i>
+                        @Localizer["Reply"]
+                    </a>
+                    <form asp-action="SetRead" asp-all-route-data="@actionRoute" method="post">
+                        <button type="submit" name="isRead" value="@(mail.IsRead ? "false" : "true")" class="action-button">
+                            @Localizer[mail.IsRead ? "MarkUnread" : "MarkRead"]
+                        </button>
+                    </form>
+                }
+                @if ((Model.IsSender || Model.IsRecipient) && (!inArchive || mail.IsSenderArchived || mail.IsRecipientArchived))
+                {
+                    <form asp-action="SetArchived" asp-all-route-data="@actionRoute" method="post" class="archive-actions">
+                        <input type="hidden" name="isArchived" value="@(inArchive ? "false" : "true")" />
+                        @if (!inArchive)
+                        {
+                            <button type="submit" name="side" value="@archiveSide" class="action-button">
+                                <i class="bi bi-archive" aria-hidden="true"></i>
+                                @Localizer["Archive"]
+                            </button>
+                        }
+                        else
+                        {
+                            @if (mail.IsRecipientArchived)
+                            {
+                                <button type="submit" name="side" value="@MailboxSide.Recipient" class="action-button">
+                                    @Localizer["RestoreToInbox"]
+                                </button>
+                            }
+                            @if (mail.IsSenderArchived)
+                            {
+                                <button type="submit" name="side" value="@MailboxSide.Sender" class="action-button">
+                                    @Localizer["RestoreToSent"]
+                                </button>
+                            }
+                        }
+                    </form>
+                }
             </div>
         </div>
 
         <header class="message-header">
-            <h1 class="message-subject" dir="auto">
-                @Model.Mail.Subject
-            </h1>
+            @if (!string.IsNullOrWhiteSpace(mail.Title) && mail.Title != subject)
+            {
+                <p class="text-body-secondary mb-1" dir="auto">@mail.Title</p>
+            }
+            <h1 class="message-subject" dir="auto">@subject</h1>
 
             <div class="message-meta">
-                <div class="sender-avatar">
-                    @Model.Mail.From.Substring(0, 1).ToUpper()
-                </div>
-
+                <div class="sender-avatar" aria-hidden="true">@string.Concat(mail.SenderName.Take(1)).ToUpper()</div>
                 <div class="sender-information">
-                    <strong>@Model.Mail.From</strong>
-                    <span>@Localizer["To", Model.Mail.To]</span>
+                    <strong dir="auto">@mail.SenderName</strong>
+                    @if (mail.Workflow is null || to.Length > 0)
+                    {
+                        <span>@Localizer["To", to]</span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(cc))
+                    {
+                        <span>@Localizer["Cc"] <bdi>@cc</bdi></span>
+                    }
                 </div>
-
-                <time class="message-date">
-                    @Model.Mail.SentAt.ToString("MMM dd, yyyy HH:mm")
-                </time>
+                <time class="message-date" datetime="@date.ToString("O")">@date.ToString("g")</time>
             </div>
         </header>
 
-        <div class="message-body" dir="auto">
-            @Model.Mail.Body
-        </div>
-
+        @if (mail.Workflow is { } workflow)
+        {
+            <section class="message-header workflow-mail-summary" aria-labelledby="mail-workflow-heading">
+                <h2 class="h5 mb-3" id="mail-workflow-heading" dir="auto">@workflow.WorkflowName</h2>
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">@Localizer["WorkflowVersion"]</dt>
+                    <dd class="col-sm-8">@workflow.VersionNumber</dd>
+                    <dt class="col-sm-4">@Localizer["WorkflowStatus"]</dt>
+                    <dd class="col-sm-8">@Localizer[$"WorkflowInstance{workflow.Status}"]</dd>
+                    @if (workflow.CurrentTaskName is { Length: > 0 } task)
+                    {
+                        <dt class="col-sm-4">@Localizer["WorkflowCurrentTask"]</dt>
+                        <dd class="col-sm-8" dir="auto">@task</dd>
+                    }
+                    <dt class="col-sm-4">@Localizer["WorkflowStartedAt"]</dt>
+                    <dd class="col-sm-8"><time datetime="@workflow.StartedAt.ToString("O")">@workflow.StartedAt.ToString("g")</time></dd>
+                    @if (workflow.CompletedAt is DateTime completedAt)
+                    {
+                        <dt class="col-sm-4">@Localizer["WorkflowCompletedAt"]</dt>
+                        <dd class="col-sm-8"><time datetime="@completedAt.ToString("O")">@completedAt.ToString("g")</time></dd>
+                    }
+                </dl>
+                @if (workflow.CanTrack)
+                {
+                    <a asp-controller="WorkflowTasks" asp-action="Tracking" asp-route-id="@workflow.InstanceId"
+                       class="action-button mt-2">@Localizer["WorkflowTrackRequest"]</a>
+                }
+            </section>
+        }
+        <partial name="_MailBody" model="mail.Body" />
     </article>
-
 </div>

@@ -1,0 +1,27 @@
+@model MailingSystem.ViewModel.WorkflowPaginationViewModel
+
+@if (Model.TotalPages > 1)
+{
+    var isRtl = CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft;
+    <nav class="pagination-container justify-content-end" aria-label="@Localizer["WorkflowPagination"]">
+        <div class="pagination-actions">
+            @if (Model.Page > 1)
+            {
+                <a class="pagination-button" asp-action="@Model.Action" asp-route-completed="@Model.Completed"
+                   asp-route-page="@(Model.Page - 1)">
+                    <i class="bi fs-6 @(isRtl ? "bi-chevron-right" : "bi-chevron-left")" aria-hidden="true"></i>
+                    @Localizer["Previous"]
+                </a>
+            }
+            <span class="current-page">@Localizer["PageNumber", Model.Page, Model.TotalPages]</span>
+            @if (Model.Page < Model.TotalPages)
+            {
+                <a class="pagination-button" asp-action="@Model.Action" asp-route-completed="@Model.Completed"
+                   asp-route-page="@(Model.Page + 1)">
+                    @Localizer["Next"]
+                    <i class="bi fs-6 @(isRtl ? "bi-chevron-left" : "bi-chevron-right")" aria-hidden="true"></i>
+                </a>
+            }
+        </div>
+    </nav>
+}

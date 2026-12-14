@@ -1,0 +1,18 @@
+@using MailingSystem.ViewModel
+@model IEnumerable<MailingSystem.Core.DTOs.WorkflowActivityDto>
+
+<ol class="request-timeline mb-0" role="list">
+    @foreach (var entry in Model)
+    {
+        <li>
+            <div>
+                <strong>@Localizer[WorkflowRequesterLabels.Activity(entry)]</strong>
+                @if (!string.IsNullOrWhiteSpace(entry.TaskName))
+                {
+                    <span> · <bdi>@entry.TaskName</bdi></span>
+                }
+            </div>
+            <time class="small text-body-secondary" datetime="@WorkflowRequesterLabels.Utc(entry.CreatedAt).ToString("O")">@Localizer["RequesterTrackingUtc", entry.CreatedAt.ToString("g", CultureInfo.CurrentCulture)]</time>
+        </li>
+    }
+</ol>

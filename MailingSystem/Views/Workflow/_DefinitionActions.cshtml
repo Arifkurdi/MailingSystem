@@ -1,0 +1,15 @@
+@using MailingSystem.Core.Enums
+@model MailingSystem.Core.DTOs.WorkflowDefinitionDto
+@if (Model.Versions.Any(version => version.Status == WorkflowVersionStatus.Published) &&
+     !Model.Versions.Any(version => version.Status == WorkflowVersionStatus.Draft))
+{
+    <button type="button" class="btn btn-sm mail-secondary-action" disabled
+            data-workflow-create-version="@Url.Action("CreateVersion", "WorkflowApi", new { id = Model.Id })">
+        @Localizer["WorkflowNewVersion"]
+    </button>
+}
+<button type="button" class="btn btn-sm mail-secondary-action" disabled
+        data-workflow-set-active="@Url.Action("SetActive", "WorkflowApi", new { id = Model.Id })"
+        data-is-active="@(!Model.IsActive ? "true" : "false")">
+    @Localizer[Model.IsActive ? "WorkflowDisable" : "WorkflowEnable"]
+</button>

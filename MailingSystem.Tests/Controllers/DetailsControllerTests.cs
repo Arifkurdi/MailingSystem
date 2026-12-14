@@ -1,5 +1,6 @@
 using MailingSystem.Controllers;
-using MailingSystem.Models;
+using MailingSystem.Core.DTOs;
+using MailingSystem.Core.Enums;
 using MailingSystem.ViewModel;
 using Microsoft.AspNetCore.Mvc;
 
@@ -7,22 +8,25 @@ namespace MailingSystem.Tests.Controllers;
 
 public class DetailsControllerTests
 {
+    private readonly StubCurrentUser _currentUser = new();
+
     [Theory]
-    [InlineData("Inbox", "Inbox")]
-    [InlineData("Sent", "Sent")]
-    [InlineData("Archive", "Archive")]
-    [InlineData("Drafts", "Drafts")]
-    public async Task Index_PreservesOriginatingFolderAndPage(string folder, string expectedAction)
+    [InlineData("Inbox")]
+    [InlineData("Sent")]
+    [InlineData("Archive")]
+    [InlineData("Drafts")]
+    public async Task Index_PreservesOriginatingFolderPageAndFilters(string folder)
     {
         var mail = CreateMail();
-        var controller = new DetailsController(new StubMailService { MailResult = mail });
+        var controller = new DetailsController(new StubMailService { MailResult = mail }, _currentUser);
 
-        var result = await controller.Index(mail.Id, 3, folder);
+        var result = await controller.Index(mail.Id, 3, folder, "Test", true);
 
         var model = Assert.IsType<MailViewModel>(Assert.IsType<ViewResult>(result).Model);
         Assert.Equal(folder, model.FolderName);
-        Assert.Equal(expectedAction, model.FolderAction);
         Assert.Equal(3, model.FolderPage);
+        Assert.Equal("Test", model.Search);
+        Assert.True(model.UnreadOnly);
     }
 
     [Theory]
@@ -33,36 +37,32 @@ public class DetailsControllerTests
     public async Task Index_UnsupportedFolder_FallsBackToInbox(string? folder)
     {
         var mail = CreateMail();
-        var controller = new DetailsController(new StubMailService { MailResult = mail });
+        var controller = new DetailsController(new StubMailService { MailResult = mail }, _currentUser);
 
         var result = await controller.Index(mail.Id, 2, folder);
 
         var model = Assert.IsType<MailViewModel>(Assert.IsType<ViewResult>(result).Model);
         Assert.Equal("Inbox", model.FolderName);
-        Assert.Equal("Inbox", model.FolderAction);
         Assert.Equal(2, model.FolderPage);
     }
 
-    private static Mail CreateMail() => new()
-    {
-        Id = Guid.Parse("ae738bd5-dc08-44d4-8748-246bf693ae12"),
-        Subject = "Test message",
-        Body = "Test body",
-        From = "sender@example.com",
-        To = "recipient@example.com",
-        SentAt = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc)
-    };
+    private static MailDetailsDto CreateMail() => new(
+        Guid.NewGuid(), "", "Test message", "Test body", Guid.NewGuid(), "Sender",
+        MailStatus.Sent, DateTime.UtcNow, DateTime.UtcNow, []);
 
     [Theory]
     [InlineData(1, 1)]
     [InlineData(4, 4)]
     [InlineData(0, 1)]
     [InlineData(-2, 1)]
-    public async Task Index_WhenMailExists_ReturnsMailAndValidFolderPage(int page, int expectedFolderPage)
+    public async Task Index_WhenMailExists_ReturnsMailAndValidFolderPage(
+        int page,
+        int expectedFolderPage
+    )
     {
         var mail = CreateMail();
         var service = new StubMailService { MailResult = mail };
-        var controller = new DetailsController(service);
+        var controller = new DetailsController(service, _currentUser);
 
         var result = await controller.Index(mail.Id, page);
 
@@ -71,13 +71,14 @@ public class DetailsControllerTests
         Assert.Same(mail, model.Mail);
         Assert.Equal(expectedFolderPage, model.FolderPage);
         Assert.Equal(mail.Id, service.RequestedId);
+        Assert.Equal(_currentUser.UserId, service.RequestedUserId);
     }
 
     [Fact]
     public async Task Index_WhenPageIsOmitted_DefaultsToFirstFolderPage()
     {
         var mail = CreateMail();
-        var controller = new DetailsController(new StubMailService { MailResult = mail });
+        var controller = new DetailsController(new StubMailService { MailResult = mail }, _currentUser);
 
         var result = await controller.Index(mail.Id);
 
@@ -85,14 +86,13 @@ public class DetailsControllerTests
         var model = Assert.IsType<MailViewModel>(view.Model);
         Assert.Equal(1, model.FolderPage);
         Assert.Equal("Inbox", model.FolderName);
-        Assert.Equal("Inbox", model.FolderAction);
     }
 
     [Fact]
     public async Task Index_WhenMailDoesNotExist_ReturnsNotFound()
     {
         var service = new StubMailService();
-        var controller = new DetailsController(service);
+        var controller = new DetailsController(service, _currentUser);
         var id = CreateMail().Id;
 
         var result = await controller.Index(id, 4);

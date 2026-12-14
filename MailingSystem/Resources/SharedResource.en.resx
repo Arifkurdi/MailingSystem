@@ -318,4 +318,415 @@
   <data name="EditorDeleteTable" xml:space="preserve">
     <value>Delete table</value>
   </data>
+  <data name="ComposeSent" xml:space="preserve">
+    <value>Message sent</value>
+  </data>
+  <data name="ComposeDraftSaved" xml:space="preserve">
+    <value>Draft saved</value>
+  </data>
+  <data name="ComposeDraftDeleted" xml:space="preserve">
+    <value>Draft deleted</value>
+  </data>
+  <data name="ComposeDeleteDraft" xml:space="preserve">
+    <value>Delete draft</value>
+  </data>
+  <data name="ComposeRequestFailed" xml:space="preserve">
+    <value>Couldn’t complete the request. Try again.</value>
+  </data>
+  <data name="ComposeDraftUnavailable" xml:space="preserve">
+    <value>This draft was changed or is no longer available.</value>
+  </data>
+  <data name="ComposeSubjectRequired" xml:space="preserve">
+    <value>Enter a subject.</value>
+  </data>
+  <data name="ComposeBodyRequired" xml:space="preserve">
+    <value>Enter a message.</value>
+  </data>
+  <data name="ComposeRecipientRequired" xml:space="preserve">
+    <value>Add at least one recipient in the To field.</value>
+  </data>
+  <data name="ComposeReplyRecipientUnavailable" xml:space="preserve">
+    <value>{0} is unavailable in the directory. Select a recipient to continue.</value>
+  </data>
+  <data name="SearchMailbox" xml:space="preserve">
+    <value>Search this folder</value>
+  </data>
+  <data name="UnreadOnly" xml:space="preserve">
+    <value>Unread only</value>
+  </data>
+  <data name="AllMessages" xml:space="preserve">
+    <value>All messages</value>
+  </data>
+  <data name="NoMatchingMessages" xml:space="preserve">
+    <value>No messages match your filters.</value>
+  </data>
+  <data name="NoSubject" xml:space="preserve">
+    <value>No subject</value>
+  </data>
+  <data name="MarkRead" xml:space="preserve">
+    <value>Mark as read</value>
+  </data>
+  <data name="MarkUnread" xml:space="preserve">
+    <value>Mark as unread</value>
+  </data>
+  <data name="RestoreToInbox" xml:space="preserve">
+    <value>Restore to Inbox</value>
+  </data>
+  <data name="RestoreToSent" xml:space="preserve">
+    <value>Restore to Sent</value>
+  </data>
+  <data name="DevelopmentProfile" xml:space="preserve">
+    <value>Test user</value>
+  </data>
+  <data name="SwitchDevelopmentProfile" xml:space="preserve">
+    <value>Switch user</value>
+  </data>
+  <data name="WorkflowManagement" xml:space="preserve">
+    <value>Workflow management</value>
+  </data>
+  <data name="WorkflowCreate" xml:space="preserve">
+    <value>Create workflow</value>
+  </data>
+  <data name="WorkflowSearch" xml:space="preserve">
+    <value>Search workflows…</value>
+  </data>
+  <data name="WorkflowEmpty" xml:space="preserve">
+    <value>No workflows found.</value>
+  </data>
+  <data name="WorkflowName" xml:space="preserve">
+    <value>Workflow name</value>
+  </data>
+  <data name="WorkflowDescription" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="WorkflowDraft" xml:space="preserve">
+    <value>Draft</value>
+  </data>
+  <data name="WorkflowPublished" xml:space="preserve">
+    <value>Published</value>
+  </data>
+  <data name="WorkflowSuperseded" xml:space="preserve">
+    <value>Superseded</value>
+  </data>
+  <data name="WorkflowStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="WorkflowActions" xml:space="preserve">
+    <value>Actions</value>
+  </data>
+  <data name="WorkflowActive" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="WorkflowDisabled" xml:space="preserve">
+    <value>Disabled</value>
+  </data>
+  <data name="WorkflowEditDraft" xml:space="preserve">
+    <value>Edit draft</value>
+  </data>
+  <data name="WorkflowViewPublished" xml:space="preserve">
+    <value>View published</value>
+  </data>
+  <data name="WorkflowViewVersion" xml:space="preserve">
+    <value>View version</value>
+  </data>
+  <data name="WorkflowHistory" xml:space="preserve">
+    <value>Version history</value>
+  </data>
+  <data name="WorkflowNewVersion" xml:space="preserve">
+    <value>Create version</value>
+  </data>
+  <data name="WorkflowEnable" xml:space="preserve">
+    <value>Enable</value>
+  </data>
+  <data name="WorkflowDisable" xml:space="preserve">
+    <value>Disable</value>
+  </data>
+  <data name="WorkflowVersion" xml:space="preserve">
+    <value>Version</value>
+  </data>
+  <data name="WorkflowVersionNumber" xml:space="preserve">
+    <value>Version {0}</value>
+  </data>
+  <data name="WorkflowCreated" xml:space="preserve">
+    <value>Created</value>
+  </data>
+  <data name="WorkflowSave" xml:space="preserve">
+    <value>Save draft</value>
+  </data>
+  <data name="WorkflowValidate" xml:space="preserve">
+    <value>Validate</value>
+  </data>
+  <data name="WorkflowBpmnFile" xml:space="preserve">
+    <value>BPMN file</value>
+  </data>
+  <data name="WorkflowPublish" xml:space="preserve">
+    <value>Publish</value>
+  </data>
+  <data name="ComposeWorkflow" xml:space="preserve">
+    <value>Workflow</value>
+  </data>
+  <data name="ComposeWithoutWorkflow" xml:space="preserve">
+    <value>Ordinary correspondence</value>
+  </data>
+  <data name="ComposeUnavailableWorkflowOption" xml:space="preserve">
+    <value>Previously selected workflow (unavailable)</value>
+  </data>
+  <data name="ComposeWorkflowUnavailable" xml:space="preserve">
+    <value>The selected workflow is unavailable. Select an available version or choose ordinary correspondence.</value>
+  </data>
+  <data name="ComposeWorkflowLoadFailed" xml:space="preserve">
+    <value>Could not load available workflows. Reload the page to try again.</value>
+  </data>
+  <data name="ComposeConfirmWorkflowRecipients" xml:space="preserve">
+    <value>Switching to a workflow will clear the selected To and CC recipients. Continue?</value>
+  </data>
+  <data name="ComposeSubmitWorkflow" xml:space="preserve">
+    <value>Submit request</value>
+  </data>
+  <data name="WorkflowCurrentTask" xml:space="preserve">
+    <value>Current task</value>
+  </data>
+  <data name="WorkflowStartedAt" xml:space="preserve">
+    <value>Started at</value>
+  </data>
+  <data name="WorkflowCompletedAt" xml:space="preserve">
+    <value>Finished at</value>
+  </data>
+  <data name="WorkflowInstanceRunning" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="WorkflowInstanceWaiting" xml:space="preserve">
+    <value>Waiting for approval</value>
+  </data>
+  <data name="WorkflowInstanceCompleted" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="WorkflowInstanceRejected" xml:space="preserve">
+    <value>Rejected</value>
+  </data>
+  <data name="WorkflowInstanceCancelled" xml:space="preserve">
+    <value>Cancelled</value>
+  </data>
+  <data name="WorkflowInstanceFailed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="WorkflowNavigation" xml:space="preserve">
+    <value>Workflows</value>
+  </data>
+  <data name="WorkflowAdministration" xml:space="preserve">
+    <value>Administration</value>
+  </data>
+  <data name="WorkflowTasks" xml:space="preserve">
+    <value>Workflow tasks</value>
+  </data>
+  <data name="WorkflowPendingTasks" xml:space="preserve">
+    <value>Pending tasks</value>
+  </data>
+  <data name="WorkflowCompletedTasks" xml:space="preserve">
+    <value>Completed tasks</value>
+  </data>
+  <data name="WorkflowMyRequests" xml:space="preserve">
+    <value>My requests</value>
+  </data>
+  <data name="WorkflowPendingCount" xml:space="preserve">
+    <value>Pending tasks: {0}</value>
+  </data>
+  <data name="WorkflowNoPendingTasks" xml:space="preserve">
+    <value>No pending tasks.</value>
+  </data>
+  <data name="WorkflowNoCompletedTasks" xml:space="preserve">
+    <value>No completed tasks.</value>
+  </data>
+  <data name="WorkflowNoRequests" xml:space="preserve">
+    <value>No workflow requests.</value>
+  </data>
+  <data name="WorkflowPagination" xml:space="preserve">
+    <value>Pagination</value>
+  </data>
+  <data name="WorkflowInitiator" xml:space="preserve">
+    <value>Request initiator</value>
+  </data>
+  <data name="WorkflowTrackRequest" xml:space="preserve">
+    <value>Track request</value>
+  </data>
+  <data name="WorkflowTaskDetails" xml:space="preserve">
+    <value>Task details</value>
+  </data>
+  <data name="WorkflowAssignedUnit" xml:space="preserve">
+    <value>Assigned department</value>
+  </data>
+  <data name="WorkflowAssignedUser" xml:space="preserve">
+    <value>Assigned employee</value>
+  </data>
+  <data name="WorkflowTaskOutcome" xml:space="preserve">
+    <value>Outcome</value>
+  </data>
+  <data name="WorkflowTaskApproved" xml:space="preserve">
+    <value>Approved</value>
+  </data>
+  <data name="WorkflowTaskRejected" xml:space="preserve">
+    <value>Rejected</value>
+  </data>
+  <data name="WorkflowTaskCompleted" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="WorkflowCompletedBy" xml:space="preserve">
+    <value>Completed by</value>
+  </data>
+  <data name="WorkflowTaskComment" xml:space="preserve">
+    <value>Comment</value>
+  </data>
+  <data name="WorkflowTaskCommentOptional" xml:space="preserve">
+    <value>Comment (optional)</value>
+  </data>
+  <data name="WorkflowApproveTask" xml:space="preserve">
+    <value>Approve</value>
+  </data>
+  <data name="WorkflowRejectTask" xml:space="preserve">
+    <value>Reject</value>
+  </data>
+  <data name="WorkflowCompleteTask" xml:space="preserve">
+    <value>Complete</value>
+  </data>
+  <data name="WorkflowTaskConfirm" xml:space="preserve">
+    <value>Confirm this task decision?</value>
+  </data>
+  <data name="WorkflowTaskRefresh" xml:space="preserve">
+    <value>The task may have changed. Refresh before trying again.</value>
+  </data>
+  <data name="WorkflowTaskActionFailed" xml:space="preserve">
+    <value>Unable to complete the task.</value>
+  </data>
+  <data name="WorkflowTaskActionsUnavailable" xml:space="preserve">
+    <value>Actions are unavailable for this task.</value>
+  </data>
+  <data name="WorkflowTracking" xml:space="preserve">
+    <value>Workflow tracking</value>
+  </data>
+  <data name="WorkflowTrackingDiagram" xml:space="preserve">
+    <value>Workflow execution diagram</value>
+  </data>
+  <data name="WorkflowTrackingUnavailable" xml:space="preserve">
+    <value>The diagram is unavailable. Execution history is shown below.</value>
+  </data>
+  <data name="WorkflowTrackingExecuted" xml:space="preserve">
+    <value>Executed path</value>
+  </data>
+  <data name="WorkflowTrackingCurrent" xml:space="preserve">
+    <value>Current task</value>
+  </data>
+  <data name="WorkflowExecutionHistory" xml:space="preserve">
+    <value>Execution history</value>
+  </data>
+  <data name="WorkflowShowTechnicalEvents" xml:space="preserve">
+    <value>Show technical transitions</value>
+  </data>
+  <data name="WorkflowNoHistory" xml:space="preserve">
+    <value>No execution history.</value>
+  </data>
+  <data name="WorkflowSystemActor" xml:space="preserve">
+    <value>System</value>
+  </data>
+  <data name="WorkflowEventInstanceStarted" xml:space="preserve">
+    <value>Request submitted</value>
+  </data>
+  <data name="WorkflowEventNodeEntered" xml:space="preserve">
+    <value>Node entered</value>
+  </data>
+  <data name="WorkflowEventTaskCreated" xml:space="preserve">
+    <value>Task assigned</value>
+  </data>
+  <data name="WorkflowEventTaskCompleted" xml:space="preserve">
+    <value>Task completed</value>
+  </data>
+  <data name="WorkflowEventTransitionTaken" xml:space="preserve">
+    <value>Transition taken</value>
+  </data>
+  <data name="WorkflowEventInstanceCompleted" xml:space="preserve">
+    <value>Request completed</value>
+  </data>
+  <data name="WorkflowEventInstanceRejected" xml:space="preserve">
+    <value>Request rejected</value>
+  </data>
+  <data name="WorkflowEventInstanceCancelled" xml:space="preserve">
+    <value>Request cancelled</value>
+  </data>
+  <data name="WorkflowEventInstanceFailed" xml:space="preserve">
+    <value>Execution failed</value>
+  </data>
+  <data name="WorkflowEventTaskCancelled" xml:space="preserve">
+    <value>Task cancelled</value>
+  </data>
+  <data name="WorkflowAudit" xml:space="preserve">
+    <value>Runtime audit</value>
+  </data>
+  <data name="RequesterTrackingNeedsAction" xml:space="preserve">
+    <value>Your request is waiting for your review. Open the task to continue.</value>
+  </data>
+  <data name="RequesterTrackingRunning" xml:space="preserve">
+    <value>Your request is being processed. You do not need to do anything right now.</value>
+  </data>
+  <data name="RequesterTrackingWaiting" xml:space="preserve">
+    <value>Your request is waiting for review. You do not need to do anything right now.</value>
+  </data>
+  <data name="RequesterTrackingCompleted" xml:space="preserve">
+    <value>Your request is complete. You do not need to take further action.</value>
+  </data>
+  <data name="RequesterTrackingRejected" xml:space="preserve">
+    <value>Your request was rejected. You do not need to take further action on this request.</value>
+  </data>
+  <data name="RequesterTrackingCancelled" xml:space="preserve">
+    <value>Your request was cancelled. You do not need to take further action.</value>
+  </data>
+  <data name="RequesterTrackingFailed" xml:space="preserve">
+    <value>Processing stopped before your request could finish. You do not need to take action here.</value>
+  </data>
+  <data name="RequesterTrackingOpenTask" xml:space="preserve">
+    <value>Open task</value>
+  </data>
+  <data name="RequesterTrackingLatest" xml:space="preserve">
+    <value>Latest update</value>
+  </data>
+  <data name="RequesterTrackingReason" xml:space="preserve">
+    <value>Decision reason</value>
+  </data>
+  <data name="RequesterTrackingActivity" xml:space="preserve">
+    <value>Activity</value>
+  </data>
+  <data name="RequesterTrackingFullHistory" xml:space="preserve">
+    <value>View full history</value>
+  </data>
+  <data name="RequesterTrackingWaitingForReview" xml:space="preserve">
+    <value>Waiting for review</value>
+  </data>
+  <data name="RequesterTrackingUtc" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="DevelopmentProfileUnavailable" xml:space="preserve">
+    <value>Current user unavailable</value>
+  </data>
+  <data name="DevelopmentProfileSwitching" xml:space="preserve">
+    <value>Switching mailbox…</value>
+  </data>
+  <data name="DevelopmentProfileSwitched" xml:space="preserve">
+    <value>Mailbox switched.</value>
+  </data>
+  <data name="DevelopmentProfileSwitchFailed" xml:space="preserve">
+    <value>Could not switch mailbox. You are still using the previous mailbox.</value>
+  </data>
+  <data name="MailColumnFrom" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="MailColumnTo" xml:space="preserve">
+    <value>To</value>
+  </data>
+  <data name="MailColumnDate" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="MailListSeparator" xml:space="preserve">
+    <value>, </value>
+  </data>
+  <data name="MailNotificationPreview" xml:space="preserve">
+    <value>Notification</value>
+  </data>
 </root>

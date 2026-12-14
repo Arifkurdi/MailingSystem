@@ -5,8 +5,8 @@ function initializeRecipientAutocomplete(element) {
   return new TomSelect(element, {
     placeholder: element.dataset.placeholder,
     valueField: "id",
-    labelField: "name",
-    searchField: ["name", "email"],
+    labelField: "fullName",
+    searchField: ["fullName", "email"],
     plugins: {
       remove_button: { title: element.dataset.removeTitle },
     },
@@ -31,7 +31,7 @@ function initializeRecipientAutocomplete(element) {
       }
 
       fetch(
-        `${element.dataset.recipientSearchUrl}?query=${encodeURIComponent(query.trim())}`,
+        `${element.dataset.recipientSearchUrl}?q=${encodeURIComponent(query.trim())}`,
       )
         .then((response) => {
           if (!response.ok) throw new Error("Search failed");
@@ -55,7 +55,7 @@ function initializeRecipientAutocomplete(element) {
         `;
       },
       option(item, escape) {
-        const initial = (item.name || item.email).charAt(0).toUpperCase();
+        const initial = (item.fullName || item.email).charAt(0).toUpperCase();
 
         return `
             <div class="recipient-option">
@@ -64,7 +64,7 @@ function initializeRecipientAutocomplete(element) {
                 </div>
                 <div class="recipient-info">
                     <span class="recipient-name">
-                        ${escape(item.name)}
+                        ${escape(item.fullName)}
                     </span>
                     <span class="recipient-email">
                         ${escape(item.email)}
@@ -76,7 +76,7 @@ function initializeRecipientAutocomplete(element) {
       item(item, escape) {
         return `
             <div class="recipient-chip">
-                ${escape(item.name)}
+                ${escape(item.fullName)}
             </div>
         `;
       },

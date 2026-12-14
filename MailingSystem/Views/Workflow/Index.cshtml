@@ -1,0 +1,74 @@
+@using MailingSystem.Core.Enums
+@model MailingSystem.ViewModel.WorkflowIndexViewModel
+@{
+    ViewData["Title"] = "WorkflowManagement";
+}
+
+<section class="workflow-page" aria-labelledby="workflow-title">
+    <div class="mail-table">
+        <header class="mail-list-toolbar">
+            <h1 id="workflow-title" class="folder-name">@Localizer["WorkflowManagement"]</h1>
+            <a asp-action="Create" class="btn btn-primary mail-primary-action mb-2">@Localizer["WorkflowCreate"]</a>
+        </header>
+
+        <form asp-action="Index" method="get" class="d-flex flex-wrap gap-2 p-3 border-bottom" role="search">
+            <input type="search" name="search" value="@Model.Search" class="form-control w-auto"
+                   placeholder="@Localizer["WorkflowSearch"]" aria-label="@Localizer["WorkflowSearch"]" />
+            <button type="submit" class="btn btn-outline-secondary">@Localizer["Search"]</button>
+        </form>
+
+        @Html.AntiForgeryToken()
+        <div data-workflow-error role="alert" class="alert alert-danger" hidden></div>
+        @if (Model.Definitions.Count == 0)
+        {
+            <div class="empty-state">@Localizer["WorkflowEmpty"]</div>
+        }
+        else
+        {
+            <div class="table-responsive" role="region" aria-labelledby="workflow-title" tabindex="0">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">@Localizer["WorkflowName"]</th>
+                            <th scope="col">@Localizer["WorkflowPublished"]</th>
+                            <th scope="col">@Localizer["WorkflowDraft"]</th>
+                            <th scope="col">@Localizer["WorkflowStatus"]</th>
+                            <th scope="col">@Localizer["WorkflowActions"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var workflow in Model.Definitions)
+                        {
+                            var draft = workflow.Versions.FirstOrDefault(version => version.Status == WorkflowVersionStatus.Draft);
+                            var published = workflow.Versions.FirstOrDefault(version => version.Status == WorkflowVersionStatus.Published);
+                            <tr>
+                                <th scope="row" dir="auto"><a asp-action="Details" asp-route-id="@workflow.Id">@workflow.Name</a></th>
+                                <td>@(published?.VersionNumber.ToString() ?? "—")</td>
+                                <td>@(draft?.VersionNumber.ToString() ?? "—")</td>
+                                <td>@Localizer[workflow.IsActive ? "WorkflowActive" : "WorkflowDisabled"]</td>
+                                <td>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        @if (draft is not null)
+                                        {
+                                            <a asp-action="Designer" asp-route-id="@draft.Id" class="btn btn-sm mail-secondary-action">@Localizer["WorkflowEditDraft"]</a>
+                                        }
+                                        @if (published is not null)
+                                        {
+                                            <a asp-action="Designer" asp-route-id="@published.Id" class="btn btn-sm mail-secondary-action">@Localizer["WorkflowViewPublished"]</a>
+                                        }
+                                        <a asp-action="Details" asp-route-id="@workflow.Id" class="btn btn-sm mail-secondary-action">@Localizer["WorkflowHistory"]</a>
+                                        <partial name="_DefinitionActions" model="workflow" />
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</section>
+
+@section Scripts {
+    <script type="module" src="~/js/workflow/workflow-management.js" asp-append-version="true"></script>
+}

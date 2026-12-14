@@ -1,30 +1,33 @@
-@model MailingSystem.ViewModel.MailViewModel
+@model ViewModel.MailRowViewModel
+@using MailingSystem.Core.Enums
+@{
+    var mail = Model.Mail;
+    var mailbox = Model.Mailbox;
+    var isDraft = mailbox.Folder == MailFolder.Drafts;
+    var showRecipients = isDraft || mailbox.Folder == MailFolder.Sent ||
+        (mailbox.Folder == MailFolder.Archive && mail.IsSenderArchived && !mail.IsRecipientArchived);
+    IReadOnlyList<string> participants = showRecipients
+        ? mail.RecipientDisplayNames.Count > 0 ? mail.RecipientDisplayNames :
+            string.IsNullOrWhiteSpace(mail.RecipientNames) ? Array.Empty<string>() : new[] { mail.RecipientNames }
+        : new[] { mail.SenderName };
+    var subject = string.IsNullOrWhiteSpace(mail.Subject) ? Localizer["NoSubject"].Value : mail.Subject;
+    var date = mail.SentAt ?? mail.CreatedAt;
+    var isUnread = mailbox.Folder is MailFolder.Inbox or MailFolder.Archive && !mail.IsRead;
+}
 
-<div class="mail-item @(Model.Mail.IsRead ? "read" : "unread")">
-    <div class="mail-actions">
-        <input type="checkbox" class="mail-checkbox"
-               aria-label="@Localizer["SelectMessage", Model.Mail.Subject, Model.Mail.From]" />
-    </div>
-
-    <a class="wrapper" asp-controller="Details" asp-action="Index" asp-route-id="@Model.Mail.Id"
-       asp-route-page="@Model.FolderPage" asp-route-folder="@Model.FolderName">
-        <div class="mail-sender">
-            @Model.Mail.From
+<div class="mail-item @(isUnread ? "unread" : "read")">
+    <a class="wrapper mail-list-columns" asp-controller="@(isDraft ? "Home" : "Details")"
+       asp-action="@(isDraft ? "ComposeDraft" : "Index")" asp-route-id="@mail.Id"
+       asp-route-page="@mailbox.Mails.Page" asp-route-folder="@(isDraft ? null : mailbox.FolderName)"
+       asp-route-search="@mailbox.Search" asp-route-unreadOnly="@(mailbox.UnreadOnly ? "true" : null)">
+        <div class="mail-sender" title="@string.Join(Localizer["MailListSeparator"].Value, participants)">
+            @for (var index = 0; index < participants.Count; index++)
+            {
+                if (index > 0) { @Localizer["MailListSeparator"] }
+                <bdi dir="@(participants[index].Contains('@') && !participants[index].Any(char.IsWhiteSpace) ? "ltr" : "auto")">@participants[index]</bdi>
+            }
         </div>
-
-        <div class="mail-content">
-            <span class="mail-subject">
-                @Model.Mail.Subject
-            </span>
-
-            <span class="mail-preview">
-                - @Model.Mail.Body
-            </span>
-        </div>
-
-        <div class="mail-date">
-            @Model.Mail.SentAt.ToString("MMM dd")
-        </div>
-
+        <div class="mail-subject" title="@subject"><bdi dir="auto">@subject</bdi></div>
+        <time class="mail-date" datetime="@date.ToString("O", CultureInfo.InvariantCulture)"><bdi>@date.ToString("d", CultureInfo.CurrentCulture)</bdi></time>
     </a>
 </div>

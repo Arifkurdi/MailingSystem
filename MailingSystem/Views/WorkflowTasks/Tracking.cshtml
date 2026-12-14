@@ -1,0 +1,56 @@
+@using MailingSystem.Core.Enums
+@using MailingSystem.ViewModel
+@model MailingSystem.Core.DTOs.WorkflowRequesterTrackingDto
+@{
+    ViewData["Title"] = "WorkflowTracking";
+    ViewData["ActiveWorkflowSection"] = "requests";
+    const int recentCount = 5;
+    var latest = Model.Activity.FirstOrDefault();
+    var statusStyle = Model.Status switch
+    {
+        WorkflowInstanceStatus.Rejected or WorkflowInstanceStatus.Failed => "text-bg-danger",
+        WorkflowInstanceStatus.Completed => "text-bg-success",
+        WorkflowInstanceStatus.Running or WorkflowInstanceStatus.Waiting => "text-bg-warning",
+        _ => "text-bg-secondary",
+    };
+}
+
+<section class="workflow-page request-tracking" aria-labelledby="request-title">
+    <a asp-action="MyRequests" class="compose-back-link mb-3">@Localizer["WorkflowMyRequests"]</a>
+    <header class="request-summary">
+        <h1 id="request-title" class="h4 mb-3"><bdi>@Model.Title</bdi></h1>
+        <p class="d-flex align-items-center flex-wrap gap-2 mb-2">
+            <strong>@Localizer["WorkflowStatus"]</strong>
+            <span class="badge @statusStyle">@Localizer[$"WorkflowInstance{Model.Status}"]</span>
+        </p>
+        <p class="mb-2">@Localizer[Model.ActionTaskId.HasValue ? "RequesterTrackingNeedsAction" : $"RequesterTracking{Model.Status}"]</p>
+        @if (Model.ActionTaskId is { } taskId)
+        {
+            <a asp-action="Details" asp-route-id="@taskId" class="btn btn-primary btn-sm mb-2">@Localizer["RequesterTrackingOpenTask"]</a>
+        }
+        @if (!string.IsNullOrWhiteSpace(Model.DecisionReason))
+        {
+            <p class="mb-2"><strong>@Localizer["RequesterTrackingReason"]</strong> <bdi class="request-reason">@Model.DecisionReason</bdi></p>
+        }
+        @if (latest is not null)
+        {
+            <p class="small text-body-secondary mb-0">
+                <strong>@Localizer["RequesterTrackingLatest"]</strong>
+                @Localizer[WorkflowRequesterLabels.Activity(latest)] ·
+                <time datetime="@WorkflowRequesterLabels.Utc(latest.CreatedAt).ToString("O")">@Localizer["RequesterTrackingUtc", latest.CreatedAt.ToString("g", CultureInfo.CurrentCulture)]</time>
+            </p>
+        }
+    </header>
+
+    <section class="request-activity mt-3" aria-labelledby="request-activity-heading">
+        <h2 id="request-activity-heading" class="h5 mb-3">@Localizer["RequesterTrackingActivity"]</h2>
+        <partial name="_RequesterActivity" model="Model.Activity.Take(recentCount)" />
+        @if (Model.Activity.Count > recentCount)
+        {
+            <details class="mt-3">
+                <summary class="request-history-toggle">@Localizer["RequesterTrackingFullHistory"]</summary>
+                <div class="mt-3"><partial name="_RequesterActivity" model="Model.Activity.Skip(recentCount)" /></div>
+            </details>
+        }
+    </section>
+</section>

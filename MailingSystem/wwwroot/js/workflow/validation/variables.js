@@ -3,7 +3,6 @@ import {
   getSettings,
   label,
   options,
-  findOwningProcess,
 } from "../properties/utils/propertyHelpers";
 
 export const variableTypes = () =>
@@ -27,22 +26,6 @@ export function enumChoices(variable) {
     .split(/\r?\n/)
     .map((item) => item.trim())
     .filter(Boolean);
-}
-
-export function visibleVariables(object) {
-  const process = findOwningProcess(object);
-  const variables = processVariables(process);
-  const visible = new Map();
-  for (let scope = object; scope; scope = scope.$parent) {
-    for (const variable of variables) {
-      const owner = variable.scope ?? process;
-      if (owner === scope && variable.name && !visible.has(variable.name)) {
-        visible.set(variable.name, variable);
-      }
-    }
-    if (scope === process) break;
-  }
-  return visible;
 }
 
 export function variableNameError(name, variables, variable) {
@@ -76,7 +59,7 @@ function isDate(value) {
   );
 }
 
-export function matchesType(value, variable) {
+function matchesType(value, variable) {
   switch (variable.dataType) {
     case "string":
       return typeof value === "string";

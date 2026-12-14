@@ -1,0 +1,101 @@
+@using System.Text.Json
+@using MailingSystem.Core.Enums
+@using MailingSystem.ViewModel
+@model MailingSystem.Core.DTOs.WorkflowTrackingDto
+@{
+    ViewData["Title"] = "WorkflowAudit";
+    var currentMarker = Model.Status switch
+    {
+        WorkflowInstanceStatus.Waiting => "workflow-current",
+        WorkflowInstanceStatus.Completed => "workflow-success",
+        WorkflowInstanceStatus.Rejected => "workflow-rejected",
+        _ => null,
+    };
+    var diagram = new
+    {
+        Model.BpmnXml, Model.CurrentNodeId, Model.VisitedNodeIds,
+        Model.TraversedFlowIds, Model.CompletedTaskNodeIds, CurrentMarker = currentMarker,
+    };
+}
+
+<section class="workflow-page">
+    <a asp-action="AuditIndex" asp-route-id="@Model.DefinitionId" class="compose-back-link mb-3">@Localizer["WorkflowAudit"]</a>
+    <header class="workflow-page-heading">
+        <div>
+            <h1 class="h4 mb-1" dir="auto">@Model.WorkflowName</h1>
+            <p class="small text-body-secondary mb-0">@Localizer["WorkflowVersionNumber", Model.VersionNumber]</p>
+        </div>
+        <span class="small fw-semibold">@Localizer[$"WorkflowInstance{Model.Status}"]</span>
+    </header>
+    <div id="workflow-tracking-canvas" class="workflow-tracking-canvas workflow-diagram-surface"
+         role="region" aria-label="@Localizer["WorkflowTrackingDiagram"]"></div>
+    <p id="workflow-tracking-unavailable" class="alert alert-secondary" role="status" hidden>
+        @Localizer["WorkflowTrackingUnavailable"]
+    </p>
+    <ul id="workflow-tracking-legend" class="list-inline text-body-secondary mt-2">
+        <li class="list-inline-item"><span class="workflow-swatch traversed" aria-hidden="true"></span> @Localizer["WorkflowTrackingExecuted"]</li>
+        <li class="list-inline-item"><span class="workflow-swatch current" aria-hidden="true"></span> @Localizer["WorkflowTrackingCurrent"]</li>
+        <li class="list-inline-item"><span class="workflow-swatch rejected" aria-hidden="true"></span> @Localizer["WorkflowTaskRejected"]</li>
+    </ul>
+
+    <section class="mt-4" aria-labelledby="workflow-timeline-heading">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h2 id="workflow-timeline-heading" class="h5 mb-0">@Localizer["WorkflowExecutionHistory"]</h2>
+            @if (Model.History.Any(entry => entry.EventType is WorkflowEventType.NodeEntered or WorkflowEventType.TransitionTaken))
+            {
+                <div class="form-check">
+                    <input type="checkbox" class="form-check-input" id="workflow-technical-events" />
+                    <label class="form-check-label" for="workflow-technical-events">@Localizer["WorkflowShowTechnicalEvents"]</label>
+                </div>
+            }
+        </div>
+        @if (Model.History.Count == 0)
+        {
+            <p class="text-body-secondary mb-0">@Localizer["WorkflowNoHistory"]</p>
+        }
+        else
+        {
+            <ol class="list-unstyled mb-0" role="list">
+                @foreach (var entry in Model.History)
+                {
+                    var technical = entry.EventType is WorkflowEventType.NodeEntered or WorkflowEventType.TransitionTaken;
+                    var label = entry.EventType == WorkflowEventType.TaskCompleted && entry.Outcome.HasValue
+                        ? WorkflowTaskLabels.Outcome(entry.Outcome, entry.IsDecisionTask)
+                        : $"WorkflowEvent{entry.EventType}";
+                    <li class="border-top py-3" hidden="@technical" data-technical="@technical.ToString().ToLowerInvariant()">
+                        <strong>@Localizer[label]</strong>
+                        @if (entry.TaskName is { } taskName)
+                        {
+                            <span> · <bdi>@taskName</bdi></span>
+                        }
+                        else if (technical && entry.BpmnElementId is { } id)
+                        {
+                            <span> · <bdi>@id</bdi></span>
+                        }
+                        <div class="text-body-secondary small">
+                            <bdi>@(entry.PerformedByName ?? Localizer["WorkflowSystemActor"].Value)</bdi> ·
+                            <time datetime="@entry.CreatedAt.ToString("O")">@entry.CreatedAt.ToString("g")</time>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(entry.Comment))
+                        {
+                            <p class="workflow-timeline-comment mb-0 mt-1 text-break" dir="auto">@entry.Comment</p>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(entry.Description))
+                        {
+                            <p class="small text-body-secondary mb-0 mt-1" dir="auto">@entry.Description</p>
+                        }
+                    </li>
+                }
+            </ol>
+        }
+    </section>
+</section>
+
+<script type="application/json" id="workflow-tracking-data">@Html.Raw(JsonSerializer.Serialize(diagram, JsonSerializerOptions.Web))</script>
+
+@section Styles {
+    <link rel="stylesheet" href="~/dist/workflow-tracking.css" asp-append-version="true" />
+}
+@section Scripts {
+    <script src="~/dist/workflow-tracking.js" asp-append-version="true" defer></script>
+}

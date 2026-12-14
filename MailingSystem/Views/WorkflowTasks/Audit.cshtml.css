@@ -1,0 +1,42 @@
+.workflow-tracking-canvas {
+  block-size: clamp(20rem, 55vh, 36rem);
+}
+
+.workflow-tracking-canvas ::deep .workflow-visited > .djs-visual > :first-child {
+  stroke: #64748b !important;
+}
+
+.workflow-tracking-canvas ::deep .workflow-completed > .djs-visual > :first-child,
+.workflow-tracking-canvas ::deep .workflow-success > .djs-visual > :first-child {
+  stroke: #15803d !important;
+  fill: #dcfce7 !important;
+}
+
+.workflow-tracking-canvas ::deep .workflow-current > .djs-visual > :first-child {
+  stroke: #b45309 !important;
+  stroke-width: 3px !important;
+  fill: #fef3c7 !important;
+}
+
+.workflow-tracking-canvas ::deep .workflow-rejected > .djs-visual > :first-child {
+  stroke: #b91c1c !important;
+  fill: #fee2e2 !important;
+}
+
+.workflow-tracking-canvas ::deep .workflow-traversed > .djs-visual > path {
+  stroke: #15803d !important;
+  stroke-width: 3px !important;
+}
+
+.workflow-swatch {
+  display: inline-block;
+  inline-size: .75rem;
+  block-size: .75rem;
+  border-radius: 50%;
+}
+
+.workflow-swatch.traversed { background-color: #15803d; }
+.workflow-swatch.current { background-color: #b45309; }
+.workflow-swatch.rejected { background-color: #b91c1c; }
+
+.workflow-timeline-comment { white-space: pre-wrap; }

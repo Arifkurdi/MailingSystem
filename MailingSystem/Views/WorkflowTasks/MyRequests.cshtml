@@ -1,0 +1,50 @@
+@using MailingSystem.Core.DTOs
+@using MailingSystem.ViewModel
+@model PagedResult<WorkflowRequestDto>
+@{
+    ViewData["Title"] = "WorkflowMyRequests";
+    ViewData["ActiveWorkflowSection"] = "requests";
+}
+
+<section class="workflow-page" aria-labelledby="workflow-requests-title">
+    <div class="mail-table">
+        <header class="mail-list-toolbar">
+            <h1 id="workflow-requests-title" class="folder-name">@Localizer["WorkflowMyRequests"]</h1>
+        </header>
+        @if (Model.Items.Count == 0)
+        {
+            <p class="empty-state mb-0">@Localizer["WorkflowNoRequests"]</p>
+        }
+        else
+        {
+            <div class="table-responsive" role="region" aria-labelledby="workflow-requests-title" tabindex="0">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">@Localizer["Subject"]</th>
+                            <th scope="col">@Localizer["WorkflowName"]</th>
+                            <th scope="col">@Localizer["WorkflowCurrentTask"]</th>
+                            <th scope="col">@Localizer["WorkflowStatus"]</th>
+                            <th scope="col">@Localizer["WorkflowStartedAt"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var request in Model.Items)
+                        {
+                            <tr>
+                                <th scope="row"><a asp-action="Tracking" asp-route-id="@request.InstanceId"
+                                                   dir="auto">@request.Subject</a></th>
+                                <td><bdi>@request.WorkflowName</bdi> · @Localizer["WorkflowVersionNumber", request.VersionNumber]</td>
+                                <td dir="auto">@(request.CurrentTaskName ?? "—")</td>
+                                <td>@Localizer[$"WorkflowInstance{request.Status}"]</td>
+                                <td><time datetime="@request.StartedAt.ToString("O")">@request.StartedAt.ToString("g")</time></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <partial name="_WorkflowPagination" model="@(new WorkflowPaginationViewModel(Model.Page, Model.TotalPages,
+                nameof(MailingSystem.Controllers.WorkflowTasksController.MyRequests)))" />
+        }
+    </div>
+</section>

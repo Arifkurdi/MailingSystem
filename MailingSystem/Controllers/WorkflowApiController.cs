@@ -1,8 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using MailingSystem.Core.DTOs;
 using MailingSystem.Core.Interfaces;
+using MailingSystem.Infrastructure.Data;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace MailingSystem.Controllers;
@@ -47,7 +47,7 @@ public class WorkflowApiController(IWorkflowService workflows, ICurrentUser curr
             return CreatedAtAction(nameof(GetVersion), new { id = versionId },
                 new { id = versionId, designerUrl = Url.Action(nameof(WorkflowController.Designer), "Workflow", new { id = versionId }) });
         }
-        catch (DbUpdateException error) when (IsVersionUniquenessConflict(error))
+        catch (DbUpdateException error) when (SqliteWriteConflict.IsCompetingDraftInsert(error))
         {
             return Problem(detail: "Another request created a workflow version. Reload before retrying.",
                 statusCode: StatusCodes.Status409Conflict);
@@ -67,10 +67,6 @@ public class WorkflowApiController(IWorkflowService workflows, ICurrentUser curr
         var user = await users.GetByIdAsync(id);
         return user is null ? NotFound() : Ok(user);
     }
-
-    private static bool IsVersionUniquenessConflict(DbUpdateException error) =>
-        error.InnerException is SqliteException { SqliteExtendedErrorCode: 2067 } sqlite &&
-        sqlite.Message.Contains("UNIQUE constraint failed: WorkflowVersions.WorkflowDefinitionId", StringComparison.Ordinal);
 
     private async Task<IActionResult> ExecuteAsync(Func<Task<IActionResult>> operation)
     {

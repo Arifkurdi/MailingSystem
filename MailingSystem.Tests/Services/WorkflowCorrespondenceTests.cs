@@ -7,6 +7,7 @@ using MailingSystem.Infrastructure.Services;
 using MailingSystem.Infrastructure.Workflows;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace MailingSystem.Tests.Services;
 
@@ -318,13 +319,16 @@ public partial class WorkflowCorrespondenceTests : IAsyncLifetime
         WorkflowVersionId = version, To = to ?? [], Cc = cc ?? [],
     };
 
-    private AppDbContext OpenContext()
+    private AppDbContext OpenContext(Action<string>? commandLog = null)
     {
         var connection = new SqliteConnectionStringBuilder
         {
             DataSource = Path.Combine(_directory.FullName, "mail.db"), ForeignKeys = true, Pooling = false,
         };
-        return new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection.ToString()).Options);
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection.ToString());
+        if (commandLog is not null)
+            options.LogTo(commandLog, [RelationalEventId.CommandExecuted]);
+        return new(options.Options);
     }
 
     private static BpmnParser Parser() => new(new BpmnValidator());
@@ -360,11 +364,12 @@ public partial class WorkflowCorrespondenceTests : IAsyncLifetime
         return await db.Mails.Include(mail => mail.Recipients).SingleAsync(mail => mail.Id == id);
     }
 
-    private async Task CompletePendingTaskAsync(Guid actor, WorkflowTaskOutcome outcome = WorkflowTaskOutcome.Approved)
+    private async Task CompletePendingTaskAsync(
+        Guid actor, WorkflowTaskOutcome outcome = WorkflowTaskOutcome.Approved, string? comment = null)
     {
         await using var db = OpenContext();
         var task = await db.WorkflowTasks.AsNoTracking().SingleAsync(task => task.Status == WorkflowTaskStatus.Pending);
-        await new WorkflowEngine(db, Parser()).CompleteTaskAsync(task.Id, actor, new(outcome, null, task.Version));
+        await new WorkflowEngine(db, Parser()).CompleteTaskAsync(task.Id, actor, new(outcome, comment, task.Version));
     }
 
     private async Task AssertNoRuntimeAsync()

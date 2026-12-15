@@ -5,7 +5,6 @@ using MailingSystem.Core.Enums;
 using MailingSystem.Core.Interfaces;
 using MailingSystem.Infrastructure.Data;
 using MailingSystem.Infrastructure.Workflows.Models;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace MailingSystem.Infrastructure.Workflows;
@@ -18,6 +17,7 @@ public class WorkflowEngine(AppDbContext context, BpmnParser parser) : IWorkflow
     private async Task<WorkflowExecutionResult> StartCoreAsync(Guid userId, StartWorkflowDto dto)
     {
         await GetActiveUserAsync(userId);
+        var selectedVersionId = dto.WorkflowVersionId;
 
         var mail = await context.Mails.AsNoTracking().SingleOrDefaultAsync(mail =>
             mail.Id == dto.MailId && mail.SenderId == userId && mail.Status == MailStatus.Sent
@@ -25,12 +25,12 @@ public class WorkflowEngine(AppDbContext context, BpmnParser parser) : IWorkflow
         if (mail is null)
             throw new KeyNotFoundException("Correspondence not found.");
 
-        if (mail.SelectedWorkflowVersionId != dto.WorkflowVersionId)
+        if (mail.SelectedWorkflowVersionId != selectedVersionId)
             throw new ValidationException("The selected workflow does not match the correspondence.");
 
         var version = await context.WorkflowVersions.AsNoTracking()
             .Include(version => version.WorkflowDefinition)
-            .SingleOrDefaultAsync(version => version.Id == dto.WorkflowVersionId);
+            .SingleOrDefaultAsync(version => version.Id == selectedVersionId);
         if (version is null)
             throw new KeyNotFoundException("Workflow version not found.");
 
@@ -57,10 +57,7 @@ public class WorkflowEngine(AppDbContext context, BpmnParser parser) : IWorkflow
         {
             await context.SaveChangesAsync();
         }
-        catch (DbUpdateException error) when (
-            error.InnerException is SqliteException { SqliteExtendedErrorCode: 2067 } sqlite &&
-            sqlite.Message.Contains("UNIQUE constraint failed: WorkflowInstances.MailId", StringComparison.Ordinal)
-        )
+        catch (DbUpdateException error) when (SqliteWriteConflict.IsDuplicateWorkflowStart(error))
         {
             throw new ValidationException("This correspondence already has a workflow.", error);
         }
@@ -69,64 +66,73 @@ public class WorkflowEngine(AppDbContext context, BpmnParser parser) : IWorkflow
     }
 
     public Task<WorkflowExecutionResult> CompleteTaskAsync(Guid taskId, Guid userId, CompleteWorkflowTaskDto dto) =>
-        ExecuteAsync(async () =>
-        {
-            var user = await GetActiveUserAsync(userId);
-            var task = await context.WorkflowTasks
-                .Include(task => task.WorkflowInstance)
-                .ThenInclude(instance => instance.WorkflowVersion)
-                .SingleOrDefaultAsync(task => task.Id == taskId);
-            if (task is null)
-                throw new KeyNotFoundException("Workflow task not found.");
+        ExecuteAsync(() => CompleteTaskCoreAsync(taskId, userId, dto));
 
-            if (task.AssignedUserId != user.Id && task.AssignedUnitId != user.OrganizationalUnitId)
-                throw new UnauthorizedAccessException("You are not authorized to complete this task.");
+    private async Task<WorkflowExecutionResult> CompleteTaskCoreAsync(Guid taskId, Guid userId, CompleteWorkflowTaskDto dto)
+    {
+        var user = await GetActiveUserAsync(userId);
+        var task = await context.WorkflowTasks
+            .Include(task => task.WorkflowInstance)
+            .ThenInclude(instance => instance.WorkflowVersion)
+            .SingleOrDefaultAsync(task => task.Id == taskId);
+        if (task is null)
+            throw new KeyNotFoundException("Workflow task not found.");
 
-            if (task.Version != dto.Version)
-                throw new DbUpdateConcurrencyException("The task has been modified.");
+        if (!WorkflowTaskEligibility.IsAssignedTo(task, user))
+            throw new UnauthorizedAccessException("You are not authorized to complete this task.");
 
-            if (task.Status != WorkflowTaskStatus.Pending)
-                throw new ValidationException("The task is no longer pending.");
+        var expectedConcurrencyToken = dto.Version;
+        if (task.Version != expectedConcurrencyToken)
+            throw new DbUpdateConcurrencyException("The task has been modified.");
 
-            var instance = task.WorkflowInstance;
-            if (instance.Status != WorkflowInstanceStatus.Waiting || instance.CurrentNodeId != task.BpmnElementId ||
-                instance.WorkflowVersion.Status is not (WorkflowVersionStatus.Published or WorkflowVersionStatus.Superseded))
-                throw new InvalidOperationException("Invalid workflow execution state.");
+        if (task.Status != WorkflowTaskStatus.Pending)
+            throw new ValidationException("The task is no longer pending.");
 
-            if (!Enum.IsDefined(dto.Outcome))
-                throw new ValidationException("Invalid task outcome.");
+        return await CompleteCurrentTaskAsync(task, userId, dto.Outcome, dto.Comment);
+    }
 
-            if (dto.Comment?.Length > 2000)
-                throw new ValidationException("The comment is too long.");
+    private async Task<WorkflowExecutionResult> CompleteCurrentTaskAsync(
+        WorkflowTask task, Guid completedById, WorkflowTaskOutcome outcome, string? comment)
+    {
+        var instance = task.WorkflowInstance;
+        if (!WorkflowTaskEligibility.IsAtCurrentNode(task) ||
+            instance.WorkflowVersion.Status is not (WorkflowVersionStatus.Published or WorkflowVersionStatus.Superseded))
+            throw new InvalidOperationException("Invalid workflow execution state.");
 
-            var graph = parser.Parse(instance.WorkflowVersion.BpmnXml);
-            var node = graph.GetNode(task.BpmnElementId);
-            if (node.Type != WorkflowNodeType.UserTask)
-                throw new InvalidOperationException("Invalid workflow task node.");
+        if (!Enum.IsDefined(outcome))
+            throw new ValidationException("Invalid task outcome.");
 
-            var flow = graph.GetUnconditionalFlow(node.Id);
-            if (dto.Outcome == WorkflowTaskOutcome.Rejected && !graph.IsDecisionTask(node.Id))
-                throw new ValidationException("This task only supports completion.");
+        if (comment?.Length > 2000)
+            throw new ValidationException("The comment is too long.");
 
-            task.Status = WorkflowTaskStatus.Completed;
-            task.Outcome = dto.Outcome;
-            task.Comment = dto.Comment?.Trim();
-            task.CompletedById = userId;
-            task.CompletedAt = DateTime.UtcNow;
-            task.Version = Guid.NewGuid();
-            instance.Status = WorkflowInstanceStatus.Running;
-            instance.Version = Guid.NewGuid();
-            AddHistory(instance, WorkflowEventType.TaskCompleted, node.Id,
-                task.Id, userId, $"Task completed: {dto.Outcome}.");
+        var graph = parser.Parse(instance.WorkflowVersion.BpmnXml);
+        var node = graph.GetNode(task.BpmnElementId);
+        if (node.Type != WorkflowNodeType.UserTask)
+            throw new InvalidOperationException("Invalid workflow task node.");
 
-            // Release the pending-task index entry before a successor can be inserted.
-            await context.SaveChangesAsync();
+        var flow = graph.GetUnconditionalFlow(node.Id);
+        if (outcome == WorkflowTaskOutcome.Rejected && !graph.IsDecisionTask(node.Id))
+            throw new ValidationException("This task only supports completion.");
 
-            var nextTask = await AdvanceAsync(instance, graph, TakeTransition(instance, graph, flow), dto.Outcome);
-            await context.SaveChangesAsync();
+        task.Status = WorkflowTaskStatus.Completed;
+        task.Outcome = outcome;
+        task.Comment = comment?.Trim();
+        task.CompletedById = completedById;
+        task.CompletedAt = DateTime.UtcNow;
+        task.Version = Guid.NewGuid();
+        instance.Status = WorkflowInstanceStatus.Running;
+        instance.Version = Guid.NewGuid();
+        AddHistory(instance, WorkflowEventType.TaskCompleted, node.Id,
+            task.Id, completedById, $"Task completed: {outcome}.");
 
-            return BuildResult(instance, nextTask);
-        });
+        // Release the pending-task index entry before a successor can be inserted.
+        await context.SaveChangesAsync();
+
+        var nextTask = await AdvanceAsync(instance, graph, TakeTransition(instance, graph, flow), outcome);
+        await context.SaveChangesAsync();
+
+        return BuildResult(instance, nextTask);
+    }
 
     private async Task<WorkflowExecutionResult> ExecuteAsync(
         Func<Task<WorkflowExecutionResult>> operation,

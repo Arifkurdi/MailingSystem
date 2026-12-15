@@ -70,7 +70,7 @@
                 </nav>
             </header>
             <aside class="app-sidebar bg-body-tertiary py-3">
-                <partial name="Sidebar/_Sidebar" />
+                @await Component.InvokeAsync("Sidebar")
             </aside>
             <div class="app-workspace">
                 <main role="main" class="app-content pe-4">

@@ -4,6 +4,7 @@ using MailingSystem.Core.Entities;
 using MailingSystem.Core.Enums;
 using MailingSystem.Core.Interfaces;
 using MailingSystem.Infrastructure.Data;
+using MailingSystem.Infrastructure.Workflows;
 using Microsoft.EntityFrameworkCore;
 
 namespace MailingSystem.Infrastructure.Services;
@@ -92,8 +93,8 @@ public class MailService : IMailService
 
             await _context.SaveChangesAsync();
 
-            if (mail.SelectedWorkflowVersionId is Guid versionId)
-                await _workflowEngine.StartAsync(senderId, new StartWorkflowDto(mail.Id, versionId));
+            if (mail.SelectedWorkflowVersionId is Guid selectedVersionId)
+                await _workflowEngine.StartAsync(senderId, new StartWorkflowDto(mail.Id, selectedVersionId));
 
             await transaction.CommitAsync();
             return mail.Id;
@@ -124,6 +125,9 @@ public class MailService : IMailService
         if (unitId is null)
             throw new UnauthorizedAccessException("Invalid or inactive employee.");
 
+        var tasks = _context.WorkflowTasks.AsNoTracking();
+        var pending = WorkflowTaskEligibility.PendingFor(tasks, userId, unitId.Value);
+        var completed = WorkflowTaskEligibility.CompletedBy(tasks, userId);
         var query =
             from m in _context.Mails.AsNoTracking()
             join execution in _context.WorkflowInstances.AsNoTracking() on m.Id equals execution.MailId into executions
@@ -131,12 +135,9 @@ public class MailService : IMailService
             where m.Id == mailId &&
                 (m.SenderId == userId || (m.Status == MailStatus.Sent &&
                     (m.Recipients.Any(recipient => recipient.UserId == userId) ||
-                     (workflow != null && workflow.Tasks.Any(task =>
-                         (workflow.Status == WorkflowInstanceStatus.Waiting &&
-                          task.Status == WorkflowTaskStatus.Pending &&
-                          task.BpmnElementId == workflow.CurrentNodeId &&
-                          (task.AssignedUserId == userId || task.AssignedUnitId == unitId))
-                         || (task.Status == WorkflowTaskStatus.Completed && task.CompletedById == userId))))))
+                     (workflow != null &&
+                        (pending.Any(task => task.WorkflowInstanceId == workflow.Id) ||
+                         completed.Any(task => task.WorkflowInstanceId == workflow.Id))))))
             select new MailDetailsDto(
                 m.Id,
                 m.Title,
@@ -491,12 +492,14 @@ public class MailService : IMailService
     public async Task<int> GetUnreadCountAsync(Guid userId)
     {
         await ValidateSenderAsync(userId);
+        return await UnreadInboxRecipients(_context, userId).CountAsync();
+    }
 
-        return await _context.MailRecipients.CountAsync(r =>
+    internal static IQueryable<MailRecipient> UnreadInboxRecipients(AppDbContext context, Guid userId) =>
+        context.MailRecipients.Where(r =>
             r.UserId == userId
             && r.Mail.Status == MailStatus.Sent
             && r.ReadAt == null
             && r.ArchivedAt == null
         );
-    }
 }

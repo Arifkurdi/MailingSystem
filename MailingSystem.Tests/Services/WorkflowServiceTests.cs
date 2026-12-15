@@ -489,7 +489,7 @@ public class WorkflowServiceTests : IAsyncLifetime
         {
             return await Service(db).CreateVersionAsync(definitionId, _userId);
         }
-        catch (DbUpdateException error) when (error.InnerException is SqliteException { SqliteExtendedErrorCode: 2067 })
+        catch (DbUpdateException error) when (SqliteWriteConflict.IsCompetingDraftInsert(error))
         {
             return null; // The database rejected the competing insert with a unique constraint violation.
         }

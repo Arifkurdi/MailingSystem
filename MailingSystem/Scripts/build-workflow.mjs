@@ -1,9 +1,12 @@
 import { build } from "esbuild";
 
 await build({
-  entryPoints: ["wwwroot/js/workflow-designer.js"],
+  entryPoints: {
+    "workflow-designer": "wwwroot/js/workflow-designer.js",
+    "workflow-tracking": "wwwroot/js/workflow/workflow-tracking.js",
+  },
   bundle: true,
-  outfile: "wwwroot/dist/workflow-designer.js",
+  outdir: "wwwroot/dist",
   format: "iife",
   platform: "browser",
   loader: {

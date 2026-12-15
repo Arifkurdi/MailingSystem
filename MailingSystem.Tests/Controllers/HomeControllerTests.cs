@@ -1,4 +1,6 @@
 using MailingSystem.Controllers;
+using MailingSystem.Core.DTOs;
+using MailingSystem.Core.Enums;
 using Microsoft.AspNetCore.Mvc;
 using ViewModel;
 
@@ -6,6 +8,8 @@ namespace MailingSystem.Tests.Controllers;
 
 public class HomeControllerTests
 {
+    private readonly StubCurrentUser _currentUser = new();
+
     [Theory]
     [InlineData("Inbox", 1)]
     [InlineData("Inbox", 3)]
@@ -20,14 +24,9 @@ public class HomeControllerTests
         int requestedPage
     )
     {
-        var page = new PaginatedResult<MailingSystem.Models.Mail>
-        {
-            CurrentPage = requestedPage,
-            PageSize = 15,
-            TotalCount = 60,
-        };
+        var page = new PagedResult<MailListItemDto>([], 60, requestedPage, 15);
         var service = new StubMailService { PageResult = page };
-        var controller = new HomeController(service);
+        var controller = new HomeController(service, _currentUser, new StubUserDirectory());
 
         var result = folder switch
         {
@@ -40,14 +39,14 @@ public class HomeControllerTests
 
         var view = Assert.IsType<ViewResult>(result);
         var model = Assert.IsType<HomeViewModel>(view.Model);
-        Assert.Equal(folder, service.RequestedFolder);
+        var query = Assert.IsType<MailboxQueryDto>(service.RequestedMailbox);
+        Assert.Equal(_currentUser.UserId, service.RequestedUserId);
+        Assert.Equal(folder, query.Folder.ToString());
         Assert.Equal(folder, model.FolderName);
-        Assert.Equal(folder == "Inbox" ? "Inbox" : folder, model.FolderAction);
         Assert.Same(page, model.Mails);
-        Assert.Equal(requestedPage, service.RequestedPage);
-        Assert.Equal(15, service.RequestedPageSize);
-        if (folder != "Inbox")
-            Assert.Equal("Inbox", view.ViewName);
+        Assert.Equal(requestedPage, query.Page);
+        Assert.Equal(15, query.PageSize);
+        Assert.Equal("Inbox", view.ViewName);
     }
 
     [Theory]
@@ -57,7 +56,7 @@ public class HomeControllerTests
     public async Task Folder_WhenPageIsOmitted_RequestsFirstPage(string folder)
     {
         var service = new StubMailService();
-        var controller = new HomeController(service);
+        var controller = new HomeController(service, _currentUser, new StubUserDirectory());
 
         _ = folder switch
         {
@@ -67,48 +66,47 @@ public class HomeControllerTests
             _ => throw new ArgumentOutOfRangeException(nameof(folder)),
         };
 
-        Assert.Equal(folder, service.RequestedFolder);
-        Assert.Equal(1, service.RequestedPage);
-        Assert.Equal(15, service.RequestedPageSize);
+        var query = Assert.IsType<MailboxQueryDto>(service.RequestedMailbox);
+        Assert.Equal(folder, query.Folder.ToString());
+        Assert.Equal(1, query.Page);
+        Assert.Equal(15, query.PageSize);
     }
 
     [Fact]
     public async Task Inbox_WhenPageIsOmitted_RequestsFirstPage()
     {
         var service = new StubMailService();
-        var controller = new HomeController(service);
+        var controller = new HomeController(service, _currentUser, new StubUserDirectory());
 
         await controller.Inbox();
 
-        Assert.Equal(1, service.RequestedPage);
-        Assert.Equal(15, service.RequestedPageSize);
+        var query = Assert.IsType<MailboxQueryDto>(service.RequestedMailbox);
+        Assert.Equal(MailFolder.Inbox, query.Folder);
+        Assert.Equal(1, query.Page);
+        Assert.Equal(15, query.PageSize);
     }
 
     [Fact]
     public async Task Inbox_WhenPageIsSpecified_ReturnsTheRequestedPageInTheViewModel()
     {
-        var page = new PaginatedResult<MailingSystem.Models.Mail>
-        {
-            CurrentPage = 3,
-            PageSize = 15,
-            TotalCount = 60,
-        };
+        var page = new PagedResult<MailListItemDto>([], 60, 3, 15);
         var service = new StubMailService { PageResult = page };
-        var controller = new HomeController(service);
+        var controller = new HomeController(service, _currentUser, new StubUserDirectory());
 
         var result = await controller.Inbox(3);
 
         var view = Assert.IsType<ViewResult>(result);
         var model = Assert.IsType<HomeViewModel>(view.Model);
         Assert.Same(page, model.Mails);
-        Assert.Equal(3, service.RequestedPage);
-        Assert.Equal(15, service.RequestedPageSize);
+        var query = Assert.IsType<MailboxQueryDto>(service.RequestedMailbox);
+        Assert.Equal(3, query.Page);
+        Assert.Equal(15, query.PageSize);
     }
 
     [Fact]
     public async Task Inbox_WhenInboxIsEmpty_ReturnsAnEmptyPage()
     {
-        var controller = new HomeController(new StubMailService());
+        var controller = new HomeController(new StubMailService(), _currentUser, new StubUserDirectory());
 
         var result = await controller.Inbox();
 
@@ -121,23 +119,34 @@ public class HomeControllerTests
     [Fact]
     public async Task Compose_WhenReplying_ProvidesOriginalSubjectAndSender()
     {
-        var mail = new MailingSystem.Models.Mail
-        {
-            Id = Guid.NewGuid(),
-            Subject = "Project update",
-            From = "sender@example.com",
-            To = "inbox@example.com",
-            Body = "Original message\nSecond line",
-        };
+        var sender = new UserDto(Guid.NewGuid(), "Sender", "sender@example.com", Guid.NewGuid(), "Office");
+        var mail = new MailDetailsDto(Guid.NewGuid(), "", "Project update", "Original message\nSecond line",
+            sender.Id, sender.FullName, MailStatus.Sent, DateTime.UtcNow, DateTime.UtcNow, []);
         var service = new StubMailService { MailResult = mail };
-        var controller = new HomeController(service);
+        var controller = new HomeController(service, _currentUser, new StubUserDirectory(sender));
 
         var view = Assert.IsType<ViewResult>(await controller.Compose(mail.Id));
         var model = Assert.IsType<ComposeViewModel>(view.Model);
 
         Assert.Equal(mail.Id, service.RequestedId);
         Assert.Equal(mail.Id, model.ReplyToId);
-        Assert.Equal(mail.From, model.ReplyToAddress);
+        Assert.Equal(_currentUser.UserId, service.RequestedUserId);
+        Assert.Equal(sender.Email, model.ReplyToAddress);
+        Assert.Same(sender, model.ReplyRecipient);
         Assert.Equal(mail.Subject, model.ReplyToTitle);
+    }
+
+    [Fact]
+    public async Task Compose_WhenViewerOnlyHasWorkflowAccess_DoesNotOpenReplyForm()
+    {
+        var mail = new MailDetailsDto(Guid.NewGuid(), "", "Request", "Review this request",
+            Guid.NewGuid(), "Sender", MailStatus.Sent, DateTime.UtcNow, DateTime.UtcNow, [])
+        {
+            Workflow = new(Guid.NewGuid(), "Resignation", 1, WorkflowInstanceStatus.Waiting,
+                "HR Approval", DateTime.UtcNow, null),
+        };
+        var controller = new HomeController(new StubMailService { MailResult = mail }, _currentUser, new StubUserDirectory());
+
+        Assert.IsType<NotFoundResult>(await controller.Compose(mail.Id));
     }
 }

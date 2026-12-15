@@ -1,9 +1,17 @@
-@inject Services.Interface.IMailService MailService
+@using MailingSystem.Core.Interfaces
+@inject IMailService MailService
+@inject IWorkflowTaskService WorkflowTasks
+@inject IUserService UserDirectory
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
 @{
     var activeFolder = ViewData["ActiveFolder"] as string;
-    var isDesignerActive = string.Equals(ViewContext.RouteData.Values["controller"] as string, "Workflow", StringComparison.OrdinalIgnoreCase)
-        && string.Equals(ViewContext.RouteData.Values["action"] as string, "Designer", StringComparison.OrdinalIgnoreCase);
-    var unreadCounts = await MailService.GetUnreadCountsAsync();
+    var isWorkflowActive = string.Equals(ViewContext.RouteData.Values["controller"] as string, "Workflow", StringComparison.OrdinalIgnoreCase);
+    var activeWorkflowSection = ViewData["ActiveWorkflowSection"] as string;
+    var currentUser = Context.RequestServices.GetService<ICurrentUser>();
+    var isActiveEmployee = currentUser is not null && await UserDirectory.IsActiveAsync(currentUser.UserId);
+    var showWorkflows = HostEnvironment.IsDevelopment() && isActiveEmployee;
+    var unreadCount = isActiveEmployee ? await MailService.GetUnreadCountAsync(currentUser!.UserId) : 0;
+    var pendingCount = showWorkflows ? await WorkflowTasks.GetPendingCountAsync(currentUser!.UserId) : 0;
     var folders = new[]
     {
         (Name: "Inbox", Action: "Inbox", Icon: "bi-inbox"),
@@ -48,7 +56,7 @@
                         <i class="bi @(isActive ? $"{folder.Icon}-fill text-p" : folder.Icon) fw-bold"
                            aria-hidden="true"></i>
                         <span>@Localizer[folder.Name]</span>
-                        @if (!isActive && unreadCounts.TryGetValue(folder.Name, out var unreadCount) && unreadCount > 0)
+                        @if (folder.Name == "Inbox" && unreadCount > 0)
                         {
                             <span class="folder-unread-count"
                                   aria-label="@Localizer["UnreadCount", unreadCount]">@unreadCount</span>
@@ -56,14 +64,52 @@
                     </a>
                 </li>
             }
-            <li class="nav-item">
-                <a asp-area="" asp-controller="Workflow" asp-action="Designer"
-                   class="folder-link nav-link @(isDesignerActive ? "active" : "")" aria-current="@(isDesignerActive ? "page" : null)">
-                    <i class="bi @(isDesignerActive ? "bi-diagram-3-fill text-p" : "bi-diagram-3") fw-bold"
-                       aria-hidden="true"></i>
-                    <span>@Localizer["WorkflowDesigner"]</span>
-                </a>
-            </li>
         </ul>
+        @if (showWorkflows)
+        {
+            <h2 class="sidebar-heading">@Localizer["WorkflowNavigation"]</h2>
+            <ul class="folder-list nav nav-pills flex-column gap-1">
+                <li class="nav-item">
+                    <a asp-controller="WorkflowTasks" asp-action="Index"
+                       class="folder-link nav-link @(activeWorkflowSection == "pending" ? "active" : "")"
+                       aria-current="@(activeWorkflowSection == "pending" ? "page" : null)">
+                        <i class="bi bi-list-task" aria-hidden="true"></i>
+                        <span>@Localizer["WorkflowPendingTasks"]</span>
+                        @if (pendingCount > 0)
+                        {
+                            <span class="folder-unread-count" data-workflow-pending-count="@pendingCount"
+                                  aria-label="@Localizer["WorkflowPendingCount", pendingCount]">@pendingCount</span>
+                        }
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a asp-controller="WorkflowTasks" asp-action="Index" asp-route-completed="true"
+                       class="folder-link nav-link @(activeWorkflowSection == "completed" ? "active" : "")"
+                       aria-current="@(activeWorkflowSection == "completed" ? "page" : null)">
+                        <i class="bi bi-check2-square" aria-hidden="true"></i>
+                        <span>@Localizer["WorkflowCompletedTasks"]</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a asp-controller="WorkflowTasks" asp-action="MyRequests"
+                       class="folder-link nav-link @(activeWorkflowSection == "requests" ? "active" : "")"
+                       aria-current="@(activeWorkflowSection == "requests" ? "page" : null)">
+                        <i class="bi bi-clipboard-check" aria-hidden="true"></i>
+                        <span>@Localizer["WorkflowMyRequests"]</span>
+                    </a>
+                </li>
+            </ul>
+            <h2 class="sidebar-heading">@Localizer["WorkflowAdministration"]</h2>
+            <ul class="folder-list nav nav-pills flex-column gap-1">
+                <li class="nav-item">
+                    <a asp-area="" asp-controller="Workflow" asp-action="Index"
+                       class="folder-link nav-link @(isWorkflowActive ? "active" : "")" aria-current="@(isWorkflowActive ? "page" : null)">
+                        <i class="bi @(isWorkflowActive ? "bi-diagram-3-fill text-p" : "bi-diagram-3") fw-bold"
+                           aria-hidden="true"></i>
+                        <span>@Localizer["WorkflowManagement"]</span>
+                    </a>
+                </li>
+            </ul>
+        }
     </nav>
 </div>

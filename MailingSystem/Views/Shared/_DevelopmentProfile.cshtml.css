@@ -1,0 +1,93 @@
+.profile-switch {
+  position: relative;
+  align-self: center;
+  min-inline-size: 0;
+}
+
+.profile-trigger {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .5rem;
+  inline-size: 100%;
+  min-block-size: 2.375rem;
+  text-align: start;
+}
+
+.profile-trigger bdi {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 650;
+}
+
+.profile-chevron {
+  inline-size: .4rem;
+  block-size: .4rem;
+  border-block-end: 1px solid currentColor;
+  border-inline-end: 1px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.profile-chevron:dir(rtl) {
+  transform: rotate(-45deg);
+}
+
+.profile-hint {
+  display: block;
+  margin-block-start: .2rem;
+  color: #536278;
+  font-size: .72rem;
+  line-height: 1.2;
+}
+
+.profile-choices,
+.profile-feedback:not(:empty) {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: calc(100% + .375rem);
+  z-index: 3;
+  border: 1px solid #cbd5e1;
+  border-radius: .625rem;
+  background: white;
+  box-shadow: 0 .5rem 1.25rem rgb(30 41 59 / 18%);
+}
+
+.profile-choices {
+  max-block-size: min(50vh, 18rem);
+  overflow-y: auto;
+  padding: .25rem;
+}
+
+.profile-option {
+  display: grid;
+  justify-items: start;
+  gap: .125rem;
+  padding: .5rem .625rem;
+  border-radius: .375rem;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.profile-option:is(:hover, :focus-visible, [aria-selected="true"]) {
+  background: #eaf2fd;
+}
+
+.profile-option:focus-visible {
+  outline: 2px solid #2461ab;
+  outline-offset: -2px;
+}
+
+.profile-email {
+  color: #536278;
+  font-size: .8rem;
+}
+
+.profile-feedback:not(:empty) {
+  padding: .5rem .625rem;
+  font-size: .85rem;
+}
+
+.profile-feedback[data-failed] {
+  color: #9f1834;
+}

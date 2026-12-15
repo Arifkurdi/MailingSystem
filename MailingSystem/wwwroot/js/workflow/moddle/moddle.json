@@ -38,6 +38,13 @@
       ]
     },
     {
+      "name": "EndEventSettings",
+      "superClass": ["Element"],
+      "properties": [
+        { "name": "outcome", "type": "String", "isAttr": true }
+      ]
+    },
+    {
       "name": "UserTaskSettings",
       "superClass": ["Element"],
       "properties": [

@@ -1,3 +1,11 @@
+.sidebar-heading {
+  margin: 1rem 0 .25rem;
+  padding-inline: 20px;
+  color: var(--bs-secondary-color);
+  font-size: .875rem;
+  font-weight: 600;
+}
+
 .compose-split-button {
   position: relative;
   display: inline-flex;

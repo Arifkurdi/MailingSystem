@@ -1,0 +1,51 @@
+.request-tracking {
+  max-inline-size: 50rem;
+}
+
+.request-summary,
+.request-activity {
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid #e2e8f0;
+  border-radius: .875rem;
+  background: white;
+  overflow-wrap: anywhere;
+}
+
+.request-reason {
+  white-space: pre-wrap;
+}
+
+.request-activity ::deep .request-timeline {
+  list-style: none;
+  padding-inline-start: 0;
+  margin-inline-start: .375rem;
+}
+
+.request-activity ::deep .request-timeline li {
+  position: relative;
+  padding-inline-start: 1rem;
+  padding-block-end: .875rem;
+  border-inline-start: 2px solid #dbe5f0;
+}
+
+.request-activity ::deep .request-timeline li:last-child {
+  padding-block-end: 0;
+  border-inline-start-color: transparent;
+}
+
+.request-activity ::deep .request-timeline li::before {
+  position: absolute;
+  content: "";
+  inset-inline-start: -.375rem;
+  inset-block-start: .45rem;
+  inline-size: .625rem;
+  block-size: .625rem;
+  border-radius: 50%;
+  background: #2164a7;
+}
+
+.request-history-toggle {
+  color: #175a96;
+  font-weight: 600;
+  cursor: pointer;
+}

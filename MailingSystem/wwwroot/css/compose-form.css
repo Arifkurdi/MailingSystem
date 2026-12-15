@@ -78,8 +78,16 @@
   padding: 10px 0;
   border-bottom: 1px solid #edf1f6;
 }
+.compose-field[hidden] {
+  display: none;
+}
+
 .compose-field:last-child {
   border-bottom: 0;
+}
+.compose-reply-note,
+.compose-workflow-availability {
+  grid-column: 2;
 }
 .compose-field label {
   margin: 0;
@@ -87,7 +95,7 @@
   font-weight: 500;
   color: #64748b;
 }
-.compose-field > input, .compose-field > select {
+.compose-field > input, .compose-field > select, .compose-field > textarea {
   flex: 1;
   width: 100%;
   min-width: 0;
@@ -103,10 +111,18 @@
   color: #97a3b5;
 }
 .compose-field input:focus,
-.compose-field select:focus {
+.compose-field select:focus,
+.compose-field textarea:focus {
   border: 0;
   outline: none;
   box-shadow: none;
+}
+
+.workflow-page .compose-field > input:focus-visible,
+.compose-field > textarea:focus-visible,
+.compose-field > select[name="WorkflowVersionId"]:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
 }
 .compose-title-field {
   display: block;
@@ -124,27 +140,13 @@
 }
 .compose-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 18px 28px;
   border-top: 1px solid #e8eef5;
   border-radius: 0 0 20px 20px;
   background: #f8fbff;
-}
-.compose-footer .send-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 10px 24px;
-  border-radius: 12px;
-  font-size: .875rem;
-  font-weight: 600;
-  --bs-btn-bg: #1769c2;
-  --bs-btn-border-color: #1769c2;
-  --bs-btn-hover-bg: #1258a5;
-  --bs-btn-hover-border-color: #1258a5;
 }
 .compose-draft-button {
   display: inline-flex;

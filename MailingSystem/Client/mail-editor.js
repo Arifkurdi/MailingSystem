@@ -3,9 +3,20 @@ import StarterKit from "@tiptap/starter-kit";
 import { TableKit } from "@tiptap/extension-table";
 import TextAlign from "@tiptap/extension-text-align";
 import Underline from "@tiptap/extension-underline";
+import { DOMParser } from "@tiptap/pm/model";
 import { MailEditorTable } from "./mail-editor-table.js";
 
 const findTable = findParentNode((node) => node.type.name === "table");
+
+function mailExtensions(starterKitOptions = {}) {
+  return [
+    StarterKit.configure({ underline: false, ...starterKitOptions }),
+    Underline,
+    TableKit.configure({ table: false }),
+    MailEditorTable.configure({ renderWrapper: true, cellMinWidth: 72 }),
+    TextAlign.configure({ types: ["heading", "paragraph"] }),
+  ];
+}
 
 function initializeMailEditor(container) {
   const editorElement = container.querySelector(".mail-editor-content");
@@ -14,27 +25,27 @@ function initializeMailEditor(container) {
   const tableToolbar = container.querySelector(".mail-editor-table-toolbar");
   const buttons = container.querySelectorAll("[data-editor-command]");
 
-  const editor = new Editor({
-    element: editorElement,
-    extensions: [
-      StarterKit.configure({ underline: false }),
-      Underline,
-      TableKit.configure({ table: false }),
-      MailEditorTable.configure({ renderWrapper: true, cellMinWidth: 72 }),
-      TextAlign.configure({
-        types: ["heading", "paragraph"],
-      }),
-    ],
-    content: "<p></p>",
-    editorProps: {
-      attributes: {
-        role: "textbox",
-        "aria-label": container.dataset.messageLabel,
-        "aria-multiline": "true",
-        "data-placeholder": container.dataset.placeholder,
+  function createEditor(content) {
+    const instance = new Editor({
+      element: editorElement,
+      extensions: mailExtensions(),
+      content,
+      editorProps: {
+        attributes: {
+          role: "textbox",
+          "aria-label": container.dataset.messageLabel,
+          "aria-multiline": "true",
+          "data-placeholder": container.dataset.placeholder,
+        },
       },
-    },
-  });
+    });
+
+    instance.on("update", syncBody);
+    instance.on("transaction", updateToolbar);
+    return instance;
+  }
+
+  let editor = createEditor(output.value);
 
   const actions = {
     bold: (chain) => chain.toggleBold(),
@@ -78,8 +89,8 @@ function initializeMailEditor(container) {
   };
 
   function syncBody() {
-    output.value = editor.getHTML();
     const showPlaceholder = editor.isEmpty && !editor.$node("table");
+    output.value = showPlaceholder ? "" : editor.getHTML();
     editor.view.dom.classList.toggle("is-empty", showPlaceholder);
   }
 
@@ -106,10 +117,15 @@ function initializeMailEditor(container) {
     });
   }
 
-  editor.on("update", syncBody);
-  editor.on("transaction", updateToolbar);
   syncBody();
   updateToolbar();
+
+  container.addEventListener("compose:reset-editor", () => {
+    editor.destroy();
+    editor = createEditor("");
+    syncBody();
+    updateToolbar();
+  });
 
   buttons.forEach((button) => {
     button.addEventListener("click", () => {
@@ -124,6 +140,31 @@ function initializeMailEditor(container) {
   });
 }
 
+function renderMailBody(container) {
+  const template = document.createElement("template");
+  template.innerHTML = container.dataset.mailBody;
+
+  if (!template.content.childElementCount) {
+    container.textContent = template.content.textContent;
+    return;
+  }
+
+  // Parse stored formatting through the editor schema before mounting it in the page.
+  template.content.querySelectorAll("a").forEach((link) => {
+    link.removeAttribute("target");
+    link.removeAttribute("rel");
+    link.removeAttribute("class");
+  });
+  const editor = new Editor({
+    element: container,
+    editable: false,
+    extensions: mailExtensions({ link: { openOnClick: false } }),
+  });
+  const documentBody = DOMParser.fromSchema(editor.schema).parse(template.content);
+  editor.commands.setContent(documentBody.toJSON());
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll(".mail-editor").forEach(initializeMailEditor);
+  document.querySelectorAll("[data-mail-body]").forEach(renderMailBody);
 });

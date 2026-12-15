@@ -1,32 +1,27 @@
 import {
   CheckboxEntry,
-  CheckboxGroup,
-  NumberFieldEntry,
   SelectEntry,
   TextAreaEntry,
   TextFieldEntry,
   isCheckboxEntryEdited,
-  isNumberFieldEntryEdited,
   isSelectEntryEdited,
   isTextAreaEntryEdited,
   isTextFieldEntryEdited,
 } from "@bpmn-io/properties-panel";
 import { jsx, jsxs } from "@bpmn-io/properties-panel/preact/jsx-runtime";
 import { useService } from "bpmn-js-properties-panel";
-import { DurationEntry } from "./DurationEntry";
+import { UserSearchEntry } from "./UserSearchEntry";
 import { getSettings, label, updateSettings } from "../utils/propertyHelpers";
 
 const controls = {
   text: [TextFieldEntry, isTextFieldEntryEdited],
   textarea: [TextAreaEntry, isTextAreaEntryEdited],
-  number: [NumberFieldEntry, isNumberFieldEntryEdited],
   select: [SelectEntry, isSelectEntryEdited],
   checkbox: [CheckboxEntry, isCheckboxEntryEdited],
-  duration: [DurationEntry, isNumberFieldEntryEdited],
-  multi: [CheckboxGroup, (node) => Boolean(node?.checked || node?.querySelector("input:checked"))],
+  radio: [RadioEntry],
+  "user-search": [UserSearchEntry],
   readonly: [ReadOnlyEntry, () => false],
 };
-const immediate = (callback) => callback;
 
 export function createPropertyEntry(id, text, entryOptions) {
   const [Control, isEdited] = controls[entryOptions.type ?? "text"];
@@ -34,7 +29,7 @@ export function createPropertyEntry(id, text, entryOptions) {
     id,
     label: text,
     component: WorkflowPropertyEntry,
-    isEdited,
+    isEdited: isEdited ?? (() => Boolean(entryOptions.read()?.length)),
     Control,
     entryOptions,
   };
@@ -68,54 +63,85 @@ function WorkflowPropertyEntry({ element, id, label: fieldLabel, Control, entryO
   const commandStack = useService("commandStack");
   const {
     type = "text", read, write, choices = [], empty = true,
-    disabled, description, validate, min, step, commitInvalid = false,
+    disabled, description, placeholder, validate,
   } = entryOptions;
-  const fallback = type === "multi" ? [] : type === "checkbox" ? false : "";
+  const fallback = type === "checkbox" ? false : "";
 
   const controlProps = {
     element,
     id,
     label: fieldLabel,
-    debounce: type === "number" || type === "duration" ? immediate : debounce,
+    debounce,
     disabled,
     description,
     getValue: () => read() ?? fallback,
     setValue: (newValue, error) => {
-      if (error && !commitInvalid) return;
+      if (error) return;
       const value = newValue === "" ? undefined : newValue;
       write?.(value, { modeling, moddle, commandStack }, element);
     },
     validate,
-    min,
-    step,
+    directory: entryOptions.directory,
+    multiple: entryOptions.multiple,
   };
 
-  if (type !== "select" && type !== "multi") return jsx(Control, controlProps, element);
+  if (type === "user-search") return jsx(Control, controlProps, element.id);
+  if (!["select", "radio"].includes(type)) return jsx(Control, controlProps, element);
 
   const value = read();
-  const selected = Array.isArray(value) ? value : [value].filter(Boolean);
   const available = [...choices];
-  for (const selectedValue of selected) {
-    if (!choices.some(({ value }) => value === selectedValue)) {
-      available.push({
-        value: selectedValue,
-        label: `${selectedValue} (${label("unavailable", "غير متاح")})`,
-        disabled: type === "select",
-      });
-    }
+  if (value && !choices.some((choice) => choice.value === value)) {
+    available.push({
+      value,
+      label: `${value} (${label("unavailable", "غير متاح")})`,
+      disabled: true,
+    });
   }
   if (available.length === 0) {
     controlProps.disabled = true;
     controlProps.description = description || label("No options available.", "لا توجد خيارات متاحة.");
   }
-  if (type === "multi") return jsx(CheckboxGroup, { ...controlProps, options: available }, element);
+  if (type === "radio") {
+    return jsx(RadioEntry, {
+      ...controlProps, choices: available, description: controlProps.description || (!value ? placeholder : undefined),
+    }, element);
+  }
 
   return jsx(SelectEntry, {
     ...controlProps,
     getOptions: () => empty
-      ? [{ value: "", label: label("Select…", "اختر…") }, ...available]
+      ? [{ value: "", label: placeholder || label("Select…", "اختر…") }, ...available]
       : available,
   }, element);
+}
+
+function RadioEntry({ id, label: fieldLabel, getValue, setValue, choices, description }) {
+  const value = getValue();
+  const inputName = `bio-properties-panel-${id}`;
+  return jsxs("fieldset", {
+    class: "bio-properties-panel-entry workflow-assignment-type",
+    "data-entry-id": id,
+    "aria-describedby": description ? `${inputName}-description` : undefined,
+    children: [
+      jsx("legend", { class: "bio-properties-panel-label", children: fieldLabel }),
+      jsx("div", {
+        class: "workflow-assignment-choices",
+        children: choices.map(choice => jsxs("label", {
+          class: "workflow-assignment-choice",
+          children: [
+            jsx("input", {
+              type: "radio", name: inputName, value: choice.value, checked: value === choice.value,
+              disabled: choice.disabled, onChange: () => setValue(choice.value),
+            }),
+            jsx("span", { children: choice.label }),
+          ],
+        }, choice.value)),
+      }),
+      description && jsx("p", {
+        id: `${inputName}-description`, class: "workflow-assignment-help", children: description,
+      }),
+    ],
+  });
 }
 
 function ReadOnlyEntry({ id, label, getValue }) {

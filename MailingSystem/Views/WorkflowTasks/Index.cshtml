@@ -1,0 +1,58 @@
+@using MailingSystem.ViewModel
+@model WorkflowTaskPageViewModel
+@{
+    ViewData["Title"] = Model.Completed ? "WorkflowCompletedTasks" : "WorkflowPendingTasks";
+    ViewData["ActiveWorkflowSection"] = Model.Completed ? "completed" : "pending";
+    var tasks = Model.Tasks;
+}
+
+<section class="workflow-page" aria-labelledby="workflow-task-list-title">
+    <div class="mail-table">
+        <header class="mail-list-toolbar">
+            <h1 id="workflow-task-list-title" class="folder-name">@Localizer[(string)ViewData["Title"]!]</h1>
+        </header>
+        @if (tasks.Items.Count == 0)
+        {
+            <p class="empty-state mb-0">@Localizer[Model.Completed ? "WorkflowNoCompletedTasks" : "WorkflowNoPendingTasks"]</p>
+        }
+        else
+        {
+            <div class="table-responsive" role="region" aria-labelledby="workflow-task-list-title" tabindex="0">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">@Localizer["Subject"]</th>
+                            <th scope="col">@Localizer["WorkflowCurrentTask"]</th>
+                            <th scope="col">@Localizer["WorkflowInitiator"]</th>
+                            <th scope="col">@Localizer["WorkflowName"]</th>
+                            @if (Model.Completed)
+                            {
+                                <th scope="col">@Localizer["WorkflowTaskOutcome"]</th>
+                            }
+                            <th scope="col">@Localizer[Model.Completed ? "WorkflowCompletedAt" : "WorkflowCreated"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var task in tasks.Items)
+                        {
+                            var date = task.CompletedAt ?? task.CreatedAt;
+                            <tr>
+                                <th scope="row"><a asp-action="Details" asp-route-id="@task.Id" dir="auto">@task.Subject</a></th>
+                                <td dir="auto">@task.TaskName</td>
+                                <td dir="auto">@task.InitiatorName</td>
+                                <td dir="auto">@task.WorkflowName</td>
+                                @if (Model.Completed)
+                                {
+                                    <td>@Localizer[WorkflowTaskLabels.Outcome(task.Outcome, task.IsDecisionTask)]</td>
+                                }
+                                <td><time datetime="@date.ToString("O")">@date.ToString("g")</time></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <partial name="_WorkflowPagination" model="@(new WorkflowPaginationViewModel(tasks.Page, tasks.TotalPages,
+                nameof(MailingSystem.Controllers.WorkflowTasksController.Index), Model.Completed ? true : null))" />
+        }
+    </div>
+</section>

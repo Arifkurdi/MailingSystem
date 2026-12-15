@@ -1,0 +1,68 @@
+@using MailingSystem.Core.Enums
+@inject MailingSystem.Core.Interfaces.ICurrentUser CurrentUser
+@inject IConfiguration Configuration
+@model MailingSystem.Core.DTOs.WorkflowDefinitionDto
+@{
+    ViewData["Title"] = "WorkflowHistory";
+}
+
+<section class="workflow-page" aria-labelledby="workflow-title">
+    <a asp-action="Index" class="compose-back-link mb-3">@Localizer["WorkflowManagement"]</a>
+    <header class="workflow-page-heading">
+        <div>
+            <h1 id="workflow-title" class="h4" dir="auto">@Model.Name</h1>
+            @if (!string.IsNullOrWhiteSpace(Model.Description))
+            {
+                <p class="text-body-secondary mb-2" dir="auto">@Model.Description</p>
+            }
+            <span class="small text-body-secondary">@Localizer[Model.IsActive ? "WorkflowActive" : "WorkflowDisabled"]</span>
+        </div>
+        <div class="d-flex flex-wrap align-items-start gap-2">
+            <partial name="_DefinitionActions" model="Model" />
+            @if (MailingSystem.Controllers.WorkflowAuditAccess.IsAllowed(Configuration, CurrentUser.UserId))
+            {
+                <a asp-controller="WorkflowTasks" asp-action="AuditIndex" asp-route-id="@Model.Id"
+                   class="btn btn-sm mail-secondary-action">@Localizer["WorkflowAudit"]</a>
+            }
+        </div>
+    </header>
+
+    @Html.AntiForgeryToken()
+    <div data-workflow-error role="alert" class="alert alert-danger" hidden></div>
+    <div class="mail-table">
+        <header class="mail-list-toolbar">
+            <h2 id="workflow-history-title" class="folder-name">@Localizer["WorkflowHistory"]</h2>
+        </header>
+        <div class="table-responsive" role="region" aria-labelledby="workflow-history-title" tabindex="0">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col">@Localizer["WorkflowVersion"]</th>
+                        <th scope="col">@Localizer["WorkflowStatus"]</th>
+                        <th scope="col">@Localizer["WorkflowCreated"]</th>
+                        <th scope="col">@Localizer["WorkflowActions"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var version in Model.Versions)
+                    {
+                        <tr>
+                            <th scope="row">@version.VersionNumber</th>
+                            <td>@Localizer[$"Workflow{version.Status}"]</td>
+                            <td><time datetime="@version.CreatedAt.ToString("O")">@version.CreatedAt.ToString("d")</time></td>
+                            <td>
+                                <a asp-action="Designer" asp-route-id="@version.Id" class="btn btn-sm mail-secondary-action">
+                                    @Localizer[version.Status == WorkflowVersionStatus.Draft ? "WorkflowEditDraft" : "WorkflowViewVersion"]
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <script type="module" src="~/js/workflow/workflow-management.js" asp-append-version="true"></script>
+}

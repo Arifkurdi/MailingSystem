@@ -22,4 +22,8 @@
     <ProjectReference Include="..\MailingSystem\MailingSystem.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="Fixtures/resignation-workflow.bpmn" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

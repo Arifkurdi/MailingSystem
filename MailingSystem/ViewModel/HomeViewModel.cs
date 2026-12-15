@@ -1,10 +1,15 @@
-using MailingSystem.Models;
+using MailingSystem.Core.DTOs;
+using MailingSystem.Core.Enums;
 
 namespace ViewModel;
 
 public class HomeViewModel
 {
-    public string FolderName { get; set; } = string.Empty;
-    public string FolderAction => FolderName == "Inbox" ? "Inbox" : FolderName;
-    public PaginatedResult<Mail> Mails { get; set; } = new();
+    public MailFolder Folder { get; init; }
+    public string FolderName => Folder.ToString();
+    public required PagedResult<MailListItemDto> Mails { get; init; }
+    public string? Search { get; init; }
+    public bool UnreadOnly { get; init; }
 }
+
+public record MailRowViewModel(MailListItemDto Mail, HomeViewModel Mailbox);

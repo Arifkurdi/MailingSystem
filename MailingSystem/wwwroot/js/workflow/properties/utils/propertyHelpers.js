@@ -42,13 +42,6 @@ export function updateSettings(services, element, settingsOwner, settingsType, p
   modeling.updateModdleProperties(element, settingsOwner, { extensionElements: container });
 }
 
-export function executePropertyUpdatesAsOneCommand(commandStack, updates) {
-  commandStack.execute("properties-panel.multi-command-executor", updates.map(([element, properties, moddleElement]) => ({
-    cmd: moddleElement ? "element.updateModdleProperties" : "element.updateProperties",
-    context: { element, properties, moddleElement },
-  })));
-}
-
 export function findOwningProcess(object) {
   if (object?.$type === "bpmn:Participant") return object.processRef;
   for (let current = object; current; current = current.$parent) {

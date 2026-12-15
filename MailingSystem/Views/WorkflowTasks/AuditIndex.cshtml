@@ -1,0 +1,43 @@
+@model MailingSystem.ViewModel.WorkflowAuditPageViewModel
+@{
+    ViewData["Title"] = "WorkflowAudit";
+    var requests = Model.Requests;
+}
+
+<section class="workflow-page">
+    <a asp-controller="Workflow" asp-action="Details" asp-route-id="@Model.DefinitionId"
+       class="compose-back-link mb-3">@Localizer["WorkflowHistory"]</a>
+    <div class="mail-table">
+        <header class="mail-list-toolbar">
+            <h1 class="folder-name">@Localizer["WorkflowAudit"]</h1>
+            <bdi class="px-3">@Model.Name</bdi>
+        </header>
+        @if (requests.Items.Count == 0)
+        {
+            <p class="empty-state mb-0">@Localizer["WorkflowNoRequests"]</p>
+        }
+        else
+        {
+            <div class="list-group list-group-flush">
+                @foreach (var request in requests.Items)
+                {
+                    <a asp-action="Audit" asp-route-id="@request.InstanceId" class="list-group-item list-group-item-action d-flex flex-wrap gap-2">
+                        <bdi>@(string.IsNullOrWhiteSpace(request.Subject) ? request.WorkflowName : request.Subject)</bdi>
+                        <span class="text-body-secondary">@Localizer[$"WorkflowInstance{request.Status}"]</span>
+                    </a>
+                }
+            </div>
+            <nav class="d-flex gap-3 p-3" aria-label="@Localizer["WorkflowAudit"]">
+                @if (requests.HasPreviousPage)
+                {
+                    <a asp-action="AuditIndex" asp-route-id="@Model.DefinitionId" asp-route-page="@(requests.Page - 1)">@Localizer["Previous"]</a>
+                }
+                <span>@Localizer["PageNumber", requests.Page, requests.TotalPages]</span>
+                @if (requests.HasNextPage)
+                {
+                    <a asp-action="AuditIndex" asp-route-id="@Model.DefinitionId" asp-route-page="@(requests.Page + 1)">@Localizer["Next"]</a>
+                }
+            </nav>
+        }
+    </div>
+</section>

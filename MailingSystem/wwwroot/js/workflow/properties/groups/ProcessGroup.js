@@ -1,17 +1,11 @@
 import { ListGroup } from "@bpmn-io/properties-panel";
-import {
-  catalogOptions,
-  categories,
-  ownerOptions,
-  priorities,
-} from "../../catalogs";
 import { PROCESS_SETTINGS, VARIABLE } from "../../moddle/workflowModdleTypes";
 import {
   processVariables,
   variableNameError,
   variableTypes,
 } from "../../validation/variables";
-import { createModdleItemEntry, createPropertyEntry, createSettingsEntry } from "../entries/PropertyEntry";
+import { createModdleItemEntry, createPropertyEntry } from "../entries/PropertyEntry";
 import { variableValueConfig } from "../entries/VariableValueEntry";
 import {
   createChild,
@@ -22,68 +16,6 @@ import {
   walkProcessFlowElements,
   updateSettings,
 } from "../utils/propertyHelpers";
-import { group, identityEntries, nativeProperty } from "./IdentityGroup";
-
-export function ProcessGroup(process, catalogs) {
-  const context = {
-    settingsOwner: process,
-    settingsType: PROCESS_SETTINGS,
-    prefix: "process",
-  };
-  const field = (name, en, ar, config) =>
-    createSettingsEntry(context, name, label(en, ar), config);
-  return group(
-    "workflow-process",
-    label("Process", "العملية"),
-    [
-      ...identityEntries(
-        "process",
-        process,
-        label("Process ID", "معرّف العملية"),
-        label("Process name", "اسم العملية"),
-      ),
-      field("category", "Category", "الفئة", {
-        type: "select",
-        choices: categories(),
-      }),
-      field("version", "Version", "الإصدار", {
-        description: label(
-          "Version of this draft definition.",
-          "إصدار مسودة تعريف العملية.",
-        ),
-      }),
-      field("owner", "Process owner", "مالك العملية", {
-        type: "select",
-        choices: ownerOptions(catalogs),
-      }),
-      nativeProperty(
-        "process-executable",
-        process,
-        "isExecutable",
-        label("Executable", "قابلة للتنفيذ"),
-        { type: "checkbox" },
-      ),
-      field("allowCancellation", "Allow cancellation", "السماح بالإلغاء", {
-        type: "checkbox",
-      }),
-      field("allowSuspension", "Allow suspension", "السماح بالتعليق", {
-        type: "checkbox",
-      }),
-      field("defaultPriority", "Default priority", "الأولوية الافتراضية", {
-        type: "select",
-        choices: priorities(),
-      }),
-      field("defaultDeadline", "Default deadline", "المهلة الافتراضية", {
-        type: "duration",
-      }),
-      field("tags", "Tags", "الوسوم", {
-        type: "multi",
-        choices: catalogOptions(catalogs.tags),
-      }),
-    ],
-    true,
-  );
-}
 
 export function VariablesGroup(element, process, services) {
   const variables = processVariables(process);

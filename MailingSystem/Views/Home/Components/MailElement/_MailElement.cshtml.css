@@ -1,8 +1,6 @@
 .mail-item ::deep .wrapper {
   text-decoration: none;
   color: inherit;
-  display: grid;
-  grid-template-columns: 220px minmax(0, 1fr) 100px;
   align-items: center;
   min-width: 0;
   min-height: 52px;
@@ -21,12 +19,7 @@
 }
 
 .mail-item {
-  display: grid;
-  grid-template-columns: 65px minmax(0, 1fr);
-  align-items: center;
-
   min-height: 52px;
-  padding: 0 16px;
 
   border-bottom: 1px solid #e5e7eb;
   background: #ffffff;
@@ -51,49 +44,23 @@
   font-weight: 600;
 }
 
-.mail-actions {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.mail-checkbox {
-  width: 16px;
-  height: 16px;
-  cursor: pointer;
-  accent-color: #2563eb;
-}
-
 .mail-sender {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
   font-size: 14px;
-  padding-inline-end: 20px;
-}
-
-.mail-content {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  overflow: hidden;
-  gap: 6px;
 }
 
 .mail-subject {
-  flex-shrink: 0;
-  max-width: 45%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: grid;
+  justify-items: start;
+  min-inline-size: 0;
   font-size: 14px;
 }
 
-.mail-preview {
-  color: #6b7280;
-  font-size: 14px;
-  font-weight: 400;
-
+.mail-subject bdi {
+  display: block;
+  max-inline-size: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

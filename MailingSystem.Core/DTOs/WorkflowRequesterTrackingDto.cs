@@ -1,0 +1,17 @@
+using MailingSystem.Core.Enums;
+
+namespace MailingSystem.Core.DTOs;
+
+public record WorkflowRequesterTrackingDto(
+    string Title,
+    WorkflowInstanceStatus Status,
+    Guid? ActionTaskId,
+    string? DecisionReason,
+    IReadOnlyList<WorkflowActivityDto> Activity);
+
+public record WorkflowActivityDto(
+    WorkflowEventType Type,
+    DateTime CreatedAt,
+    string? TaskName = null,
+    WorkflowTaskOutcome? Outcome = null,
+    bool? IsDecisionTask = null);

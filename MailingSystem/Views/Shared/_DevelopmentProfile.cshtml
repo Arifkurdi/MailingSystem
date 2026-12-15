@@ -1,0 +1,40 @@
+@using MailingSystem.Core.Interfaces
+@using MailingSystem.Infrastructure.Data
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Database
+@inject ICurrentUser CurrentUser
+@{
+    var users = await Database.Users.AsNoTracking()
+        .Where(user => user.IsActive)
+        .OrderBy(user => user.FullName)
+        .ThenBy(user => user.Email)
+        .Select(user => new { user.Id, user.FullName, user.Email })
+        .ToListAsync(Context.RequestAborted);
+    var activeUser = users.FirstOrDefault(user => user.Id == CurrentUser.UserId);
+}
+
+<div class="profile-switch">
+    <form asp-route="SwitchDevelopmentUser" method="post"
+          data-profile-switch data-active-user="@CurrentUser.UserId"
+          data-progress="@Localizer["DevelopmentProfileSwitching"]"
+          data-error="@Localizer["DevelopmentProfileSwitchFailed"]">
+        <button type="button" class="profile-trigger btn btn-sm btn-outline-secondary" id="profile-trigger"
+                aria-labelledby="profile-label profile-name" aria-describedby="profile-hint"
+                aria-haspopup="listbox" aria-controls="profile-choices" aria-expanded="false">
+            <span id="profile-label">@Localizer["DevelopmentProfile"]</span>
+            <span class="profile-chevron" aria-hidden="true"></span>
+        </button>
+        <div id="profile-choices" class="profile-choices" role="listbox" aria-labelledby="profile-label" hidden>
+            @foreach (var user in users)
+            {
+                <div class="profile-option" role="option" tabindex="-1" data-user-id="@user.Id"
+                     aria-selected="@(user.Id == CurrentUser.UserId ? "true" : "false")">
+                    <bdi>@user.FullName</bdi>
+                    <bdi dir="ltr" class="profile-email">@user.Email</bdi>
+                </div>
+            }
+        </div>
+        <div class="profile-feedback" role="status" aria-live="polite" aria-atomic="true"></div>
+    </form>
+</div>
+ 

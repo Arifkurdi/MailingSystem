@@ -1,58 +1,71 @@
 @model ViewModel.HomeViewModel
-@inject Services.Interface.IMailService MailService
+@using MailingSystem.Core.Enums
 @{
     var isRtl = CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft;
     var previousIcon = isRtl ? "bi-chevron-right" : "bi-chevron-left";
     var nextIcon = isRtl ? "bi-chevron-left" : "bi-chevron-right";
     var mails = Model.Mails;
-    var notificationMail = mails.Items.FirstOrDefault();
-    var notificationDetailsUrl = notificationMail is null ? null : Url.Action("Index", "Details", new
-    {
-        id = notificationMail.Id,
-        page = mails.CurrentPage,
-        folder = Model.FolderName
-    });
-    var unreadCounts = await MailService.GetUnreadCountsAsync();
-    var unreadCount = unreadCounts.GetValueOrDefault(Model.FolderName);
+    // var canFilterUnread = Model.Folder is MailFolder.Inbox or MailFolder.Archive;
+    var canFilterUnread = false;
 }
 
 <div class="mail-table">
-    <div class="toolbar-actions">
-        <div class="folder-name">
-            @Localizer[Model.FolderName]
-            @if (unreadCount > 0)
+    <div class="mail-list-toolbar">
+        <div class="folder-name">@Localizer[Model.FolderName]</div>
+        @if (Model.Folder == MailFolder.Inbox)
+        {
+            var notificationMail = mails.Items.FirstOrDefault();
+            var detailsUrl = notificationMail is null ? null : Url.Action("Index", "Details", new
             {
-                <span class="folder-unread-count" aria-label="@Localizer["UnreadCount", unreadCount]">(@unreadCount)</span>
-            }
-        </div>
-        <div class="actions">
+                id = notificationMail.Id,
+                page = mails.Page,
+                folder = Model.FolderName,
+                search = Model.Search,
+                unreadOnly = Model.UnreadOnly ? true : (bool?)null,
+            });
             <button type="button" class="action-button" id="showNewMessageNotification"
-                    data-details-url="@notificationDetailsUrl"
+                    data-details-url="@detailsUrl"
                     data-notification-title="@Localizer["NewMessage"]"
-                    data-notification-message="@(notificationMail?.Subject)"
-                    disabled="@(notificationDetailsUrl is null)">
-                Notification
+                    data-notification-message="@notificationMail?.Subject"
+                    disabled="@(detailsUrl is null)">
+                @Localizer["MailNotificationPreview"]
             </button>
-            <button type="button" class="action-button">
-                @Localizer["Action2"]
-            </button>
-            <button type="button" class="action-button">
-                @Localizer["Action2"]
-            </button>
-        </div>
+        }
+        @if (canFilterUnread)
+        {
+            <a class="action-button text-decoration-none" asp-controller="Home" asp-action="@Model.FolderName"
+               asp-route-search="@Model.Search" asp-route-unreadOnly="@(!Model.UnreadOnly)">
+                @Localizer[Model.UnreadOnly ? "AllMessages" : "UnreadOnly"]
+            </a>
+        }
     </div>
     @if (!mails.Items.Any())
     {
         <div class="empty-state">
-            @Localizer["EmptyInbox"]
+            @if (!string.IsNullOrWhiteSpace(Model.Search) || Model.UnreadOnly)
+            {
+                @Localizer["NoMatchingMessages"]
+            }
+            else
+            {
+                @Localizer[Model.Folder == MailFolder.Inbox ? "EmptyInbox" : "EmptyFolder"]
+            }
         </div>
     }
     else
     {
+        @if (Model.Folder is MailFolder.Inbox or MailFolder.Sent)
+        {
+            <div class="mail-list-columns mail-list-column-labels">
+                <span>@Localizer[Model.Folder == MailFolder.Inbox ? "MailColumnFrom" : "MailColumnTo"]</span>
+                <span>@Localizer["Subject"]</span>
+                <span>@Localizer["MailColumnDate"]</span>
+            </div>
+        }
         @foreach (var mail in mails.Items)
         {
             <partial name="Components/MailElement/_MailElement"
-                     model="@(new MailingSystem.ViewModel.MailViewModel { Mail = mail, FolderPage = mails.CurrentPage, FolderName = Model.FolderName })" />
+                     model="@(new ViewModel.MailRowViewModel(mail, Model))" />
         }
     }
 
@@ -65,32 +78,34 @@
             }
             else
             {
-                var start = (mails.CurrentPage - 1) * mails.PageSize + 1;
-                var end = Math.Min(
-                    mails.CurrentPage * mails.PageSize,
-                    mails.TotalCount
-                );
-                @Localizer["MessageRange", start, end, mails.TotalCount]
+                var start = (mails.Page - 1) * mails.PageSize + 1;
+                var end = start + mails.Items.Count - 1;
+                @Localizer["MessageRange", start.ToString("N0", CultureInfo.CurrentCulture),
+                    end.ToString("N0", CultureInfo.CurrentCulture), mails.TotalCount.ToString("N0", CultureInfo.CurrentCulture)]
             }
         </span>
 
         <div class="pagination-actions">
             @if (mails.HasPreviousPage)
             {
-                <a asp-controller="Home" asp-action="@Model.FolderAction" asp-route-page="@(mails.CurrentPage - 1)"
+                <a asp-controller="Home" asp-action="@Model.FolderName" asp-route-page="@(mails.Page - 1)"
+                   asp-route-search="@Model.Search" asp-route-unreadOnly="@(Model.UnreadOnly ? "true" : null)"
                    class="pagination-button text-decoration-none">
                     <i class="bi fs-6 @previousIcon" aria-hidden="true"></i>
                     @Localizer["Previous"]
                 </a>
             }
 
-            <span class="current-page">
-                @Localizer["PageNumber", mails.CurrentPage, mails.TotalPages]
-            </span>
+            @if (mails.TotalPages > 0)
+            {
+                <span class="current-page">@Localizer["PageNumber", mails.Page.ToString("N0", CultureInfo.CurrentCulture),
+                    mails.TotalPages.ToString("N0", CultureInfo.CurrentCulture)]</span>
+            }
 
             @if (mails.HasNextPage)
             {
-                <a asp-controller="Home" asp-action="@Model.FolderAction" asp-route-page="@(mails.CurrentPage + 1)"
+                <a asp-controller="Home" asp-action="@Model.FolderName" asp-route-page="@(mails.Page + 1)"
+                   asp-route-search="@Model.Search" asp-route-unreadOnly="@(Model.UnreadOnly ? "true" : null)"
                    class="pagination-button text-decoration-none">
                     @Localizer["Next"]
                     <i class="bi fs-6 @nextIcon" aria-hidden="true"></i>

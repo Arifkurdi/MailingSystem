@@ -1,17 +1,9 @@
-@using MailingSystem.Core.Interfaces
-@inject IMailService MailService
-@inject IWorkflowTaskService WorkflowTasks
-@inject IUserService UserDirectory
-@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
+@model MailingSystem.Infrastructure.Services.SidebarState
 @{
     var activeFolder = ViewData["ActiveFolder"] as string;
     var isWorkflowActive = string.Equals(ViewContext.RouteData.Values["controller"] as string, "Workflow", StringComparison.OrdinalIgnoreCase);
     var activeWorkflowSection = ViewData["ActiveWorkflowSection"] as string;
-    var currentUser = Context.RequestServices.GetService<ICurrentUser>();
-    var isActiveEmployee = currentUser is not null && await UserDirectory.IsActiveAsync(currentUser.UserId);
-    var showWorkflows = HostEnvironment.IsDevelopment() && isActiveEmployee;
-    var unreadCount = isActiveEmployee ? await MailService.GetUnreadCountAsync(currentUser!.UserId) : 0;
-    var pendingCount = showWorkflows ? await WorkflowTasks.GetPendingCountAsync(currentUser!.UserId) : 0;
+    var (showWorkflows, unreadCount, pendingCount) = Model;
     var folders = new[]
     {
         (Name: "Inbox", Action: "Inbox", Icon: "bi-inbox"),

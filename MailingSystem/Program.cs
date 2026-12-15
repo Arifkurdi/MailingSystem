@@ -39,6 +39,7 @@ builder.Services.AddScoped<BpmnParser>();
 builder.Services.AddScoped<IWorkflowService, WorkflowService>();
 builder.Services.AddScoped<IWorkflowEngine, WorkflowEngine>();
 builder.Services.AddScoped<IWorkflowTaskService, WorkflowTaskService>();
+builder.Services.AddScoped<SidebarQuery>();
 if (builder.Environment.IsDevelopment())
 {
     builder.Services.AddHttpContextAccessor();

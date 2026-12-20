@@ -16,4 +16,5 @@ public record WorkflowHistoryDto(
 )
 {
     public bool? IsDecisionTask { get; init; }
+    public WorkflowDelegationParticipantsDto? Delegation { get; init; }
 }

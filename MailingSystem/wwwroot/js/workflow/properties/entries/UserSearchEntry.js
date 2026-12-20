@@ -2,10 +2,14 @@ import { jsx, jsxs } from "@bpmn-io/properties-panel/preact/jsx-runtime";
 import { useEffect, useLayoutEffect, useRef, useState } from "@bpmn-io/properties-panel/preact/hooks";
 import { label } from "../utils/propertyHelpers";
 
-export function UserSearchEntry({ id, label: fieldLabel, getValue, setValue, directory, multiple }) {
+export function UserSearchEntry({
+  id, label: fieldLabel, getValue, setValue, directory, multiple,
+  roleAssignment, departmentId, roleId,
+}) {
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState(null);
   const [users, setUsers] = useState({});
+  const [lookup, setLookup] = useState(null);
   const [replacing, setReplacing] = useState(false);
   const searchInput = useRef(null);
   const changeButton = useRef(null);
@@ -16,6 +20,10 @@ export function UserSearchEntry({ id, label: fieldLabel, getValue, setValue, dir
   const showSearch = multiple || !hasSelection || replacing;
   const labelId = `workflow-${id}-label`;
   const term = query.trim();
+  const { labels } = directory;
+  const prerequisite = roleAssignment && (!departmentId
+    ? labels.SelectDepartmentFirst
+    : !roleId && labels.SelectRoleFirst);
 
   useLayoutEffect(() => {
     const target = focusTarget.current?.current;
@@ -25,24 +33,32 @@ export function UserSearchEntry({ id, label: fieldLabel, getValue, setValue, dir
   });
 
   useEffect(() => {
-    if (!selectionKey) return;
+    if (!selectionKey || prerequisite) return;
     const controller = new AbortController();
     for (const userId of selectionKey.split(",")) {
-      if (Object.hasOwn(users, userId)) continue;
-      directory.get(userId, controller.signal).then((user) => {
+      directory.get(userId, { departmentId, roleId }, controller.signal).then((user) => {
         if (!controller.signal.aborted) setUsers(current => ({ ...current, [userId]: user }));
-      }).catch(() => { /* Keep the stored ID visible if the employee is unavailable. */ });
+      }).catch(error => {
+        if (controller.signal.aborted) return;
+        const message = error.status === 404
+          ? labels.AssignmentUnavailable
+          : label("Couldn’t check the assigned employee.", "تعذر التحقق من الموظف المسند إليه.");
+        setLookup(current => ({
+          key: selectionKey,
+          warnings: { ...(current?.key === selectionKey ? current.warnings : {}), [userId]: message },
+        }));
+      });
     }
     return () => controller.abort();
-  }, [directory, selectionKey]);
+  }, [directory, selectionKey, departmentId, roleId, labels, prerequisite]);
 
   useEffect(() => {
-    if (!showSearch || !term) return;
+    if (!showSearch || prerequisite || (!term && !roleAssignment)) return;
 
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const results = await directory.search(term, controller.signal);
+        const results = await directory.search({ query: term, departmentId, roleId, signal: controller.signal });
         if (controller.signal.aborted) return;
         setSearch({ term, results });
       } catch (error) {
@@ -50,12 +66,12 @@ export function UserSearchEntry({ id, label: fieldLabel, getValue, setValue, dir
           setSearch({ term, error: label("Couldn’t search users.", "تعذر البحث عن المستخدمين.") });
         }
       }
-    }, 200);
+    }, term ? 200 : 0);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [directory, showSearch, term]);
+  }, [directory, showSearch, term, departmentId, roleId, prerequisite, roleAssignment]);
 
   function choose(user) {
     focusTarget.current = multiple ? searchInput : changeButton;
@@ -64,6 +80,7 @@ export function UserSearchEntry({ id, label: fieldLabel, getValue, setValue, dir
     setReplacing(false);
     setQuery("");
     setSearch(null);
+    setLookup(null);
   }
 
   function toggleReplacement() {
@@ -78,16 +95,18 @@ export function UserSearchEntry({ id, label: fieldLabel, getValue, setValue, dir
       focusTarget.current = searchInput;
       setReplacing(false);
     }
+    setLookup(null);
     setValue(multiple ? selected.filter(value => value !== userId) : "");
   }
 
   const currentSearch = search?.term === term ? search : null;
-  const available = currentSearch?.results?.filter(user => !selected.includes(user.id)) ?? [];
-  const status = !term ? "" : currentSearch?.error || (!currentSearch
+  const selectedIds = new Set(selected.map(userId => userId.toLowerCase()));
+  const available = currentSearch?.results?.filter(user => !selectedIds.has(user.id)) ?? [];
+  const status = prerequisite || (!term && !roleAssignment ? "" : currentSearch?.error || (!currentSearch
     ? label("Searching…", "جارٍ البحث…")
     : available.length > 0 ? "" : currentSearch.results.length
       ? label("Matching users are already selected.", "المستخدمون المطابقون محددون بالفعل.")
-      : label("No users found.", "لم يُعثر على مستخدمين."));
+      : roleAssignment ? labels.NoEligibleEmployees : label("No users found.", "لم يُعثر على مستخدمين.")));
 
   return jsxs("fieldset", {
     class: "bio-properties-panel-entry workflow-user-picker",
@@ -97,25 +116,32 @@ export function UserSearchEntry({ id, label: fieldLabel, getValue, setValue, dir
       jsxs("div", {
         class: "workflow-user-picker-controls",
         children: [
+          roleAssignment && !hasSelection && !prerequisite && jsx("div", {
+            class: "workflow-assignment-help", children: labels.AnyEligibleEmployee,
+          }),
           ...selected.map(userId => {
             const user = users[userId];
             const name = user?.fullName || userId;
+            const warning = prerequisite
+              ? labels.AssignmentUnavailable
+              : lookup?.key === selectionKey && lookup.warnings[userId];
             return jsxs("div", {
               class: "workflow-assigned-user",
               children: [
                 userDetails(name, user?.email),
+                warning && jsx("span", { class: "workflow-user-search-status", role: "status", children: warning }),
                 jsxs("div", {
                   class: "workflow-assigned-user-actions",
                   children: [
                     !multiple && jsx("button", {
-                      type: "button", ref: changeButton, onClick: toggleReplacement,
+                      type: "button", ref: changeButton, onClick: toggleReplacement, disabled: Boolean(prerequisite),
                       "aria-label": replacing ? undefined : `${label("Change assignment for", "تغيير إسناد")} ${name}`,
                       children: replacing ? label("Cancel", "إلغاء") : label("Change", "تغيير"),
                     }),
                     !replacing && jsx("button", {
-                      type: "button", onClick: () => clear(userId),
+                      type: "button", onClick: () => clear(userId), disabled: Boolean(prerequisite),
                       "aria-label": `${label("Clear assignment for", "مسح إسناد")} ${name}`,
-                      children: label("Clear", "مسح"),
+                      children: roleAssignment ? labels.AnyEligibleEmployee : label("Clear", "مسح"),
                     }),
                   ],
                 }),
@@ -125,6 +151,7 @@ export function UserSearchEntry({ id, label: fieldLabel, getValue, setValue, dir
           showSearch && jsx("input", {
             ref: searchInput, type: "search", class: "bio-properties-panel-input workflow-user-search", dir: "auto", value: query,
             "aria-labelledby": labelId,
+            disabled: Boolean(prerequisite),
             placeholder: label("Search by name or email", "البحث بالاسم أو البريد الإلكتروني"),
             onInput: event => {
               const value = event.currentTarget.value;
@@ -132,8 +159,8 @@ export function UserSearchEntry({ id, label: fieldLabel, getValue, setValue, dir
               setQuery(value);
             },
           }),
-          showSearch && jsx("div", { class: "workflow-user-search-status", role: "status", children: status }),
-          showSearch && available.length > 0 && jsx("ul", {
+          (showSearch || prerequisite) && jsx("div", { class: "workflow-user-search-status", role: "status", children: status }),
+          showSearch && !prerequisite && available.length > 0 && jsx("ul", {
             class: "workflow-user-results",
             "aria-label": label("Search results", "نتائج البحث"),
             children: available.map(user => jsx("li", {

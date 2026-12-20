@@ -78,6 +78,20 @@ function initializeComposeForm(form) {
   const labels = form.dataset;
   let draftId = labels.draftId || "";
   let busy = false;
+  let attachmentBusy = false;
+  let attachmentFailed = false;
+  let draftCreation;
+  const attachmentArea = form.querySelector(".compose-attachments");
+  const attachments = attachmentArea && initializeAttachments(attachmentArea, {
+    ensureDraft: ensureDraftExists,
+    uploadUrl: (id) => `${labels.attachmentMailsUrl}/${id}/attachments`,
+    token: () => __RequestVerificationToken.value,
+    onChange: (active, failed) => {
+      attachmentBusy = active;
+      attachmentFailed = failed;
+      updateControls();
+    },
+  });
   let selectedWorkflow = workflowSelect?.value || "";
   let availableWorkflowIds = null;
   let workflowLoadFailed = false;
@@ -156,17 +170,21 @@ function initializeComposeForm(form) {
 
   function setBusy(value) {
     busy = value;
-    form.setAttribute("aria-busy", String(value));
     envelope.inert = editor.inert = value;
-    sendButton.disabled = saveButton.disabled = deleteButton.disabled = value;
+    attachments?.setBusy(value);
+    updateControls();
   }
 
-  async function submit(action) {
-    if (busy) return;
-    showError("");
+  function updateControls() {
+    const pending = busy || attachmentBusy;
+    form.setAttribute("aria-busy", String(pending));
+    sendButton.disabled = pending || attachmentFailed;
+    saveButton.disabled = deleteButton.disabled = pending;
+  }
 
+  function currentMessage() {
     const fields = new FormData(form);
-    const message = {
+    return {
       title: Title.value,
       subject: Subject.value.trim(),
       body: Body.value,
@@ -174,6 +192,41 @@ function initializeComposeForm(form) {
       to: selectedWorkflow ? [] : fields.getAll("To"),
       cc: selectedWorkflow ? [] : fields.getAll("Cc"),
     };
+  }
+
+  function rememberDraft(id) {
+    if (!id) throw new Error(labels.errorMessage);
+    draftId = id;
+    deleteButton.hidden = false;
+    const resumeUrl = new URL(labels.composeDraftUrl, document.baseURI);
+    resumeUrl.searchParams.set("id", draftId);
+    if (!composeWindow) history.replaceState(history.state, "", resumeUrl);
+    return id;
+  }
+
+  function ensureDraftExists() {
+    if (draftId) return Promise.resolve(draftId);
+    draftCreation ??= fetch(labels.draftsUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        RequestVerificationToken: __RequestVerificationToken.value,
+      },
+      body: JSON.stringify(currentMessage()),
+    }).then(async (response) => {
+      if (!response.ok) {
+        const problem = await response.json().catch(() => null);
+        throw new Error(problem?.detail || labels.errorMessage);
+      }
+      return rememberDraft((await response.json()).id);
+    }).finally(() => { draftCreation = undefined; });
+    return draftCreation;
+  }
+
+  async function submit(action) {
+    if (busy || attachmentBusy || (action === "send" && attachmentFailed)) return;
+    showError("");
+    const message = currentMessage();
 
     if (action === "send") {
       if (selectedWorkflow && !availableWorkflowIds?.has(selectedWorkflow)) {
@@ -222,20 +275,14 @@ function initializeComposeForm(form) {
       }
 
       if (action === "save") {
-        const createdDraft = !draftId;
-        if (createdDraft) {
-          const { id } = await response.json();
-          if (!id) throw new Error("Missing draft ID");
-          draftId = id;
-          deleteButton.hidden = false;
-        }
+        if (!draftId) rememberDraft((await response.json()).id);
 
         const resumeUrl = new URL(labels.composeDraftUrl, document.baseURI);
         resumeUrl.searchParams.set("id", draftId);
-        if (!composeWindow && createdDraft) history.replaceState(history.state, "", resumeUrl);
         notify(labels.savedMessage, composeWindow ? resumeUrl.href : undefined);
       } else {
         draftId = "";
+        attachments?.reset();
         deleteButton.hidden = true;
         Title.value = Subject.value = ReplyToId.value = "";
         form.querySelector(".compose-reply-note")?.remove();

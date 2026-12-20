@@ -12,4 +12,6 @@ public enum WorkflowEventType
     InstanceCancelled = 7,
     InstanceFailed = 8,
     TaskCancelled = 9,
+    TaskDelegated = 10,
+    TaskDelegationRevoked = 11,
 }

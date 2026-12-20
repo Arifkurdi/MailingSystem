@@ -10,6 +10,7 @@ import {
 } from "@bpmn-io/properties-panel";
 import { jsx, jsxs } from "@bpmn-io/properties-panel/preact/jsx-runtime";
 import { useService } from "bpmn-js-properties-panel";
+import { DepartmentRoleEntry } from "./DepartmentRoleEntry";
 import { UserSearchEntry } from "./UserSearchEntry";
 import { getSettings, label, updateSettings } from "../utils/propertyHelpers";
 
@@ -19,6 +20,7 @@ const controls = {
   select: [SelectEntry, isSelectEntryEdited],
   checkbox: [CheckboxEntry, isCheckboxEntryEdited],
   radio: [RadioEntry],
+  "department-role": [DepartmentRoleEntry, isSelectEntryEdited],
   "user-search": [UserSearchEntry],
   readonly: [ReadOnlyEntry, () => false],
 };
@@ -38,7 +40,10 @@ export function createPropertyEntry(id, text, entryOptions) {
 export function createSettingsEntry({ settingsType, settingsOwner, prefix }, name, text, entryOptions = {}) {
   return createPropertyEntry(`${prefix}-${name}`, text, {
     ...entryOptions,
-    read: () => getSettings(settingsOwner, settingsType)?.get(name),
+    read: () => {
+      const value = getSettings(settingsOwner, settingsType)?.get(name);
+      return entryOptions.normalizeValue ? entryOptions.normalizeValue(value) : value;
+    },
     write: (value, services, element) => {
       const properties = entryOptions.buildSettingsUpdate?.(value) ?? { [name]: value };
       updateSettings(services, element, settingsOwner, settingsType, properties);
@@ -64,6 +69,7 @@ function WorkflowPropertyEntry({ element, id, label: fieldLabel, Control, entryO
   const {
     type = "text", read, write, choices = [], empty = true,
     disabled, description, placeholder, validate,
+    directory, multiple, departmentId, roleId, roleAssignment,
   } = entryOptions;
   const fallback = type === "checkbox" ? false : "";
 
@@ -81,11 +87,12 @@ function WorkflowPropertyEntry({ element, id, label: fieldLabel, Control, entryO
       write?.(value, { modeling, moddle, commandStack }, element);
     },
     validate,
-    directory: entryOptions.directory,
-    multiple: entryOptions.multiple,
+    directory, multiple, departmentId, roleId, roleAssignment,
   };
 
-  if (type === "user-search") return jsx(Control, controlProps, element.id);
+  if (type === "department-role" || type === "user-search") {
+    return jsx(Control, controlProps, JSON.stringify([element.id, roleAssignment, departmentId, roleId]));
+  }
   if (!["select", "radio"].includes(type)) return jsx(Control, controlProps, element);
 
   const value = read();

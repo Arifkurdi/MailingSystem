@@ -1,4 +1,5 @@
 @using MailingSystem.ViewModel
+@using MailingSystem.Core.Enums
 @model IEnumerable<MailingSystem.Core.DTOs.WorkflowActivityDto>
 
 <ol class="request-timeline mb-0" role="list">
@@ -12,6 +13,17 @@
                     <span> · <bdi>@entry.TaskName</bdi></span>
                 }
             </div>
+            @if (entry.Delegation is { } delegation)
+            {
+                if (entry.Type is WorkflowEventType.TaskDelegated or WorkflowEventType.TaskDelegationRevoked)
+                {
+                    <partial name="_DelegationParticipants" model="delegation" />
+                }
+                else
+                {
+                    <div class="small text-body-secondary"><bdi>@delegation.DelegatedToName</bdi> · @Localizer["ActingOnDelegatedAuthority"]</div>
+                }
+            }
             <time class="small text-body-secondary" datetime="@WorkflowRequesterLabels.Utc(entry.CreatedAt).ToString("O")">@Localizer["RequesterTrackingUtc", entry.CreatedAt.ToString("g", CultureInfo.CurrentCulture)]</time>
         </li>
     }

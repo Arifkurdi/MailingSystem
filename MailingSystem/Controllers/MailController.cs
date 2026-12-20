@@ -7,8 +7,10 @@ using Microsoft.EntityFrameworkCore;
 namespace MailingSystem.Controllers;
 
 [ApiController]
+[DevelopmentWorkflow]
 [Route("api/mails")]
 [AutoValidateAntiforgeryToken]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class MailController : ControllerBase
 {
     private readonly IMailService _mailService;

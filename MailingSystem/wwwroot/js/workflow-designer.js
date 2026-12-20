@@ -13,7 +13,7 @@ import workflowModelingTools from "./workflow/WorkflowModelingTools";
 import { workflowModdleExtensions } from "./workflow/moddle/workflowModdleTypes";
 import { label, findOwningProcess } from "./workflow/properties/utils/propertyHelpers";
 import {
-  getAssignee, getOrganizationalUnits, getVersion, publishWorkflow,
+  getAssignee, getDepartmentRoles, getOrganizationalUnits, getVersion, publishWorkflow,
   saveDraft, searchAssignees, validateWorkflow,
 } from "./workflow/workflow-api";
 
@@ -224,8 +224,10 @@ async function initialize() {
   } else {
     const directory = {
       departments: await getOrganizationalUnits(urls.unitsUrl),
-      search: (query, signal) => searchAssignees(urls.usersUrl, query, signal),
-      get: (id, signal) => getAssignee(urls.assigneeUrl, id, signal),
+      labels: JSON.parse(urls.assignmentLabels),
+      getRoles: (departmentId, signal) => getDepartmentRoles(urls.rolesUrl, departmentId, signal),
+      search: (filters) => searchAssignees(urls.usersUrl, filters),
+      get: (id, filters, signal) => getAssignee(urls.assigneeUrl, id, filters, signal),
     };
     modeler = new BpmnModeler({
       ...options,

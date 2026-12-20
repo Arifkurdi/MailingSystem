@@ -40,6 +40,7 @@
                 <time datetime="@WorkflowRequesterLabels.Utc(latest.CreatedAt).ToString("O")">@Localizer["RequesterTrackingUtc", latest.CreatedAt.ToString("g", CultureInfo.CurrentCulture)]</time>
             </p>
         }
+        <partial name="_Attachments" model="Model.Attachments" />
     </header>
 
     <section class="request-activity mt-3" aria-labelledby="request-activity-heading">

@@ -67,6 +67,51 @@ namespace MailingSystem.Infrastructure.Migrations
                     b.ToTable("Mails");
                 });
 
+            modelBuilder.Entity("MailingSystem.Core.Entities.MailAttachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("MailId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("SizeInBytes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UploadedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("UploadedById")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MailId");
+
+                    b.HasIndex("StorageKey")
+                        .IsUnique();
+
+                    b.HasIndex("UploadedById");
+
+                    b.ToTable("MailAttachments");
+                });
+
             modelBuilder.Entity("MailingSystem.Core.Entities.MailRecipient", b =>
                 {
                     b.Property<Guid>("Id")
@@ -98,6 +143,58 @@ namespace MailingSystem.Infrastructure.Migrations
                     b.ToTable("MailRecipients");
                 });
 
+            modelBuilder.Entity("MailingSystem.Core.Entities.Notification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("MailId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("WorkflowInstanceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("WorkflowTaskId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("MailId");
+
+                    b.HasIndex("WorkflowInstanceId");
+
+                    b.HasIndex("WorkflowTaskId");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.HasIndex("UserId", "ReadAt");
+
+                    b.ToTable("Notifications");
+                });
+
             modelBuilder.Entity("MailingSystem.Core.Entities.OrganizationalUnit", b =>
                 {
                     b.Property<Guid>("Id")
@@ -117,6 +214,33 @@ namespace MailingSystem.Infrastructure.Migrations
                     b.HasIndex("ParentId");
 
                     b.ToTable("OrganizationalUnits");
+                });
+
+            modelBuilder.Entity("MailingSystem.Core.Entities.Role", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("Roles");
                 });
 
             modelBuilder.Entity("MailingSystem.Core.Entities.User", b =>
@@ -149,6 +273,21 @@ namespace MailingSystem.Infrastructure.Migrations
                     b.HasIndex("OrganizationalUnitId");
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("MailingSystem.Core.Entities.UserRole", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("UserId", "RoleId");
+
+                    b.HasIndex("RoleId");
+
+                    b.ToTable("UserRoles");
                 });
 
             modelBuilder.Entity("MailingSystem.Core.Entities.WorkflowDefinition", b =>
@@ -274,6 +413,9 @@ namespace MailingSystem.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("AssignedRoleId")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid?>("AssignedUnitId")
                         .HasColumnType("TEXT");
 
@@ -298,6 +440,9 @@ namespace MailingSystem.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("DelegatedToUserId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -318,14 +463,20 @@ namespace MailingSystem.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AssignedRoleId");
+
                     b.HasIndex("CompletedById");
 
                     b.HasIndex("AssignedUnitId", "Status");
 
                     b.HasIndex("AssignedUserId", "Status");
 
+                    b.HasIndex("DelegatedToUserId", "Status");
+
                     b.HasIndex("WorkflowInstanceId", "BpmnElementId")
                         .IsUnique();
+
+                    b.HasIndex("AssignedUnitId", "AssignedRoleId", "Status");
 
                     b.HasIndex(new[] { "WorkflowInstanceId" }, "IX_WorkflowTasks_SinglePendingTask")
                         .IsUnique()
@@ -333,7 +484,55 @@ namespace MailingSystem.Infrastructure.Migrations
 
                     b.ToTable("WorkflowTasks", t =>
                         {
-                            t.HasCheckConstraint("CK_WorkflowTask_Assignment", "(\"AssignedUserId\" IS NOT NULL AND \"AssignedUnitId\" IS NULL)\nOR\n(\"AssignedUserId\" IS NULL AND \"AssignedUnitId\" IS NOT NULL)");
+                            t.HasCheckConstraint("CK_WorkflowTask_Assignment", "(\"AssignedUserId\" IS NOT NULL AND \"AssignedUnitId\" IS NULL AND \"AssignedRoleId\" IS NULL)\nOR\n(\"AssignedUserId\" IS NULL AND \"AssignedUnitId\" IS NOT NULL AND \"AssignedRoleId\" IS NULL)\nOR\n(\"AssignedUnitId\" IS NOT NULL AND \"AssignedRoleId\" IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("MailingSystem.Core.Entities.WorkflowTaskDelegation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("DelegatedById")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("DelegatedToId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("WorkflowTaskId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DelegatedById");
+
+                    b.HasIndex("DelegatedToId");
+
+                    b.HasIndex("WorkflowTaskId", "CreatedAt");
+
+                    b.HasIndex(new[] { "WorkflowTaskId" }, "IX_WorkflowTaskDelegations_SingleActive")
+                        .IsUnique()
+                        .HasFilter("\"EndedAt\" IS NULL");
+
+                    b.ToTable("WorkflowTaskDelegations", t =>
+                        {
+                            t.HasCheckConstraint("CK_WorkflowTaskDelegations_DifferentUsers", "\"DelegatedById\" <> \"DelegatedToId\"");
+
+                            t.HasCheckConstraint("CK_WorkflowTaskDelegations_Revocation", "\"RevokedAt\" IS NULL OR \"EndedAt\" IS NOT NULL");
                         });
                 });
 
@@ -410,6 +609,25 @@ namespace MailingSystem.Infrastructure.Migrations
                     b.Navigation("Sender");
                 });
 
+            modelBuilder.Entity("MailingSystem.Core.Entities.MailAttachment", b =>
+                {
+                    b.HasOne("MailingSystem.Core.Entities.Mail", "Mail")
+                        .WithMany("Attachments")
+                        .HasForeignKey("MailId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MailingSystem.Core.Entities.User", "UploadedBy")
+                        .WithMany()
+                        .HasForeignKey("UploadedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Mail");
+
+                    b.Navigation("UploadedBy");
+                });
+
             modelBuilder.Entity("MailingSystem.Core.Entities.MailRecipient", b =>
                 {
                     b.HasOne("MailingSystem.Core.Entities.Mail", "Mail")
@@ -427,6 +645,45 @@ namespace MailingSystem.Infrastructure.Migrations
                     b.Navigation("Mail");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("MailingSystem.Core.Entities.Notification", b =>
+                {
+                    b.HasOne("MailingSystem.Core.Entities.User", "Actor")
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MailingSystem.Core.Entities.Mail", "Mail")
+                        .WithMany()
+                        .HasForeignKey("MailId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MailingSystem.Core.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MailingSystem.Core.Entities.WorkflowInstance", "WorkflowInstance")
+                        .WithMany()
+                        .HasForeignKey("WorkflowInstanceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MailingSystem.Core.Entities.WorkflowTask", "WorkflowTask")
+                        .WithMany()
+                        .HasForeignKey("WorkflowTaskId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Actor");
+
+                    b.Navigation("Mail");
+
+                    b.Navigation("User");
+
+                    b.Navigation("WorkflowInstance");
+
+                    b.Navigation("WorkflowTask");
                 });
 
             modelBuilder.Entity("MailingSystem.Core.Entities.OrganizationalUnit", b =>
@@ -448,6 +705,25 @@ namespace MailingSystem.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("OrganizationalUnit");
+                });
+
+            modelBuilder.Entity("MailingSystem.Core.Entities.UserRole", b =>
+                {
+                    b.HasOne("MailingSystem.Core.Entities.Role", "Role")
+                        .WithMany("UserRoles")
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MailingSystem.Core.Entities.User", "User")
+                        .WithMany("UserRoles")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Role");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("MailingSystem.Core.Entities.WorkflowDefinition", b =>
@@ -515,6 +791,11 @@ namespace MailingSystem.Infrastructure.Migrations
 
             modelBuilder.Entity("MailingSystem.Core.Entities.WorkflowTask", b =>
                 {
+                    b.HasOne("MailingSystem.Core.Entities.Role", "AssignedRole")
+                        .WithMany()
+                        .HasForeignKey("AssignedRoleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("MailingSystem.Core.Entities.OrganizationalUnit", "AssignedUnit")
                         .WithMany()
                         .HasForeignKey("AssignedUnitId")
@@ -530,11 +811,18 @@ namespace MailingSystem.Infrastructure.Migrations
                         .HasForeignKey("CompletedById")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("MailingSystem.Core.Entities.User", "DelegatedToUser")
+                        .WithMany()
+                        .HasForeignKey("DelegatedToUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("MailingSystem.Core.Entities.WorkflowInstance", "WorkflowInstance")
                         .WithMany("Tasks")
                         .HasForeignKey("WorkflowInstanceId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("AssignedRole");
 
                     b.Navigation("AssignedUnit");
 
@@ -542,7 +830,36 @@ namespace MailingSystem.Infrastructure.Migrations
 
                     b.Navigation("CompletedBy");
 
+                    b.Navigation("DelegatedToUser");
+
                     b.Navigation("WorkflowInstance");
+                });
+
+            modelBuilder.Entity("MailingSystem.Core.Entities.WorkflowTaskDelegation", b =>
+                {
+                    b.HasOne("MailingSystem.Core.Entities.User", "DelegatedBy")
+                        .WithMany()
+                        .HasForeignKey("DelegatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MailingSystem.Core.Entities.User", "DelegatedTo")
+                        .WithMany()
+                        .HasForeignKey("DelegatedToId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MailingSystem.Core.Entities.WorkflowTask", "WorkflowTask")
+                        .WithMany("Delegations")
+                        .HasForeignKey("WorkflowTaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DelegatedBy");
+
+                    b.Navigation("DelegatedTo");
+
+                    b.Navigation("WorkflowTask");
                 });
 
             modelBuilder.Entity("MailingSystem.Core.Entities.WorkflowVersion", b =>
@@ -566,6 +883,8 @@ namespace MailingSystem.Infrastructure.Migrations
 
             modelBuilder.Entity("MailingSystem.Core.Entities.Mail", b =>
                 {
+                    b.Navigation("Attachments");
+
                     b.Navigation("Recipients");
                 });
 
@@ -576,11 +895,18 @@ namespace MailingSystem.Infrastructure.Migrations
                     b.Navigation("Users");
                 });
 
+            modelBuilder.Entity("MailingSystem.Core.Entities.Role", b =>
+                {
+                    b.Navigation("UserRoles");
+                });
+
             modelBuilder.Entity("MailingSystem.Core.Entities.User", b =>
                 {
                     b.Navigation("ReceivedMails");
 
                     b.Navigation("SentMails");
+
+                    b.Navigation("UserRoles");
                 });
 
             modelBuilder.Entity("MailingSystem.Core.Entities.WorkflowDefinition", b =>
@@ -593,6 +919,11 @@ namespace MailingSystem.Infrastructure.Migrations
                     b.Navigation("History");
 
                     b.Navigation("Tasks");
+                });
+
+            modelBuilder.Entity("MailingSystem.Core.Entities.WorkflowTask", b =>
+                {
+                    b.Navigation("Delegations");
                 });
 #pragma warning restore 612, 618
         }

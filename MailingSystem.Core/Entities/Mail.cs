@@ -28,5 +28,7 @@ public class Mail
     public DateTime? SenderArchivedAt { get; set; }
     public ICollection<MailRecipient> Recipients { get; set; } = new List<MailRecipient>();
 
+    public ICollection<MailAttachment> Attachments { get; set; } = new List<MailAttachment>();
+
     public Guid Version { get; set; } = Guid.NewGuid();
 }

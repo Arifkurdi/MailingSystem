@@ -46,6 +46,8 @@ internal sealed class StubUserDirectory(UserDto? user = null) : IUserService
 {
     public Task<bool> IsActiveAsync(Guid id) => Task.FromResult(user?.Id == id);
     public Task<UserDto?> GetByIdAsync(Guid id) => Task.FromResult(user?.Id == id ? user : null);
-    public Task<IReadOnlyList<UserDto>> SearchAsync(string? searchTerm) => throw new NotSupportedException();
+    public Task<UserDto?> GetActiveByIdAsync(Guid id, Guid? departmentId = null, Guid? roleId = null) => throw new NotSupportedException();
+    public Task<IReadOnlyList<UserDto>> SearchAsync(
+        string? searchTerm, Guid? departmentId = null, Guid? roleId = null) => throw new NotSupportedException();
     public Task<IReadOnlyList<UserDto>> GetByOrganizationalUnitAsync(Guid unitId) => throw new NotSupportedException();
 }

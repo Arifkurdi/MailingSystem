@@ -14,6 +14,8 @@ public class User
 
     public OrganizationalUnit OrganizationalUnit { get; set; } = null!;
 
+    public ICollection<UserRole> UserRoles { get; set; } = new List<UserRole>();
+
     public ICollection<Mail> SentMails { get; set; } = new List<Mail>();
 
     public ICollection<MailRecipient> ReceivedMails { get; set; } = new List<MailRecipient>();

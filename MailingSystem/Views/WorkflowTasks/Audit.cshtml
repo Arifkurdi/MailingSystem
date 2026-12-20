@@ -76,11 +76,23 @@
                             <bdi>@(entry.PerformedByName ?? Localizer["WorkflowSystemActor"].Value)</bdi> ·
                             <time datetime="@entry.CreatedAt.ToString("O")">@entry.CreatedAt.ToString("g")</time>
                         </div>
+                        @if (entry.Delegation is { } delegation)
+                        {
+                            if (entry.EventType == WorkflowEventType.TaskCompleted)
+                            {
+                                <p class="small text-body-secondary mb-0">@Localizer["ActingOnDelegatedAuthority"]</p>
+                            }
+                            else
+                            {
+                                <partial name="_DelegationParticipants" model="delegation" />
+                            }
+                        }
                         @if (!string.IsNullOrWhiteSpace(entry.Comment))
                         {
                             <p class="workflow-timeline-comment mb-0 mt-1 text-break" dir="auto">@entry.Comment</p>
                         }
-                        @if (!string.IsNullOrWhiteSpace(entry.Description))
+                        @if (entry.EventType is not (WorkflowEventType.TaskDelegated or WorkflowEventType.TaskDelegationRevoked) &&
+                             !string.IsNullOrWhiteSpace(entry.Description))
                         {
                             <p class="small text-body-secondary mb-0 mt-1" dir="auto">@entry.Description</p>
                         }

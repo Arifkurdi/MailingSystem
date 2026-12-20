@@ -56,16 +56,19 @@
                         </form>
                     </div>
 
-                    <form class="language-form" asp-area="" asp-controller="Language" asp-action="SetLanguage"
-                          method="post">
-                        <input type="hidden" name="culture" value="@nextCulture" />
-                        <input type="hidden" name="returnUrl" value="@returnUrl" />
-                        <button type="submit"
-                                class="language-button btn btn-outline-secondary d-inline-flex align-items-center gap-2"
-                                lang="@nextCulture"
-                                aria-label="@Localizer["SwitchLanguage"]">@Localizer["OtherLanguage"] <i
-                            class="bi bi-globe"></i></button>
-                        </form>
+                    <div class="header-actions d-flex align-items-center gap-2">
+                        <partial name="_Notifications" />
+                        <form class="language-form" asp-area="" asp-controller="Language" asp-action="SetLanguage"
+                              method="post">
+                            <input type="hidden" name="culture" value="@nextCulture" />
+                            <input type="hidden" name="returnUrl" value="@returnUrl" />
+                            <button type="submit"
+                                    class="language-button btn btn-outline-secondary d-inline-flex align-items-center gap-2"
+                                    lang="@nextCulture"
+                                    aria-label="@Localizer["SwitchLanguage"]">@Localizer["OtherLanguage"] <i
+                                class="bi bi-globe"></i></button>
+                            </form>
+                        </div>
                     </div>
                 </nav>
             </header>
@@ -81,17 +84,17 @@
         </div>
         
         <partial name="ComposeModal/_ComposeModal" />
-        <partial name="NotificationToast/_NotificationToast" />
 
         <script src="~/lib/jquery/dist/jquery.min.js"></script>
         <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
         <script src="https://cdn.jsdelivr.net/npm/tom-select@2.7.0/dist/js/tom-select.complete.min.js"></script>
         
-        <script src="~/js/site.js" asp-append-version="true"></script>
         @if (HostEnvironment.IsDevelopment())
         {
             <script src="~/js/development-profile.js" asp-append-version="true" defer></script>
+            <script type="module" src="~/js/attachment-previews.js" asp-append-version="true"></script>
         }
+        <script src="~/js/attachments.js" asp-append-version="true"></script>
         <script src="~/js/compose.js" asp-append-version="true"></script>
         <script src="~/js/recipients.js" asp-append-version="true"></script>
         <script src="~/js/mail-editor.bundle.js" asp-append-version="true" defer></script>

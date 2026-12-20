@@ -8,16 +8,41 @@ internal sealed record WorkflowTrackingMetadata(
     Guid InstanceId, Guid DefinitionId, string WorkflowName, int VersionNumber, string BpmnXml,
     WorkflowInstanceStatus Status, string? CurrentNodeId);
 
+internal sealed record WorkflowDelegationTimelineRecord(
+    Guid TaskId, WorkflowDelegationParticipantsDto Participants, DateTime CreatedAt, DateTime? EndedAt, DateTime? RevokedAt);
+
 internal static class WorkflowTrackingProjection
 {
     public static WorkflowTrackingDto BuildTracking(
-        WorkflowTrackingMetadata instance, IReadOnlyList<WorkflowHistoryDto> history, WorkflowGraph? graph)
+        WorkflowTrackingMetadata instance, IReadOnlyList<WorkflowHistoryDto> history, WorkflowGraph? graph,
+        IReadOnlyList<WorkflowDelegationTimelineRecord> delegations)
     {
+        var delegationByTask = delegations.OrderByDescending(record => record.CreatedAt).ToLookup(record => record.TaskId);
         var timeline = history.Select(entry =>
-            entry.EventType == WorkflowEventType.TaskCompleted && entry.BpmnElementId is { } nodeId
-                ? entry with { IsDecisionTask = graph?.IsDecisionTask(nodeId) }
-                : entry
-        ).ToArray();
+        {
+            if (entry.TaskId is not { } taskId)
+                return entry;
+
+            var records = delegationByTask[taskId];
+            return entry.EventType switch
+            {
+                WorkflowEventType.TaskDelegated => entry with
+                {
+                    Delegation = records.FirstOrDefault(record => record.CreatedAt <= entry.CreatedAt)?.Participants,
+                },
+                WorkflowEventType.TaskDelegationRevoked => entry with
+                {
+                    Delegation = records.FirstOrDefault(record => record.RevokedAt <= entry.CreatedAt)?.Participants,
+                },
+                WorkflowEventType.TaskCompleted => entry with
+                {
+                    IsDecisionTask = entry.BpmnElementId is { } nodeId ? graph?.IsDecisionTask(nodeId) : null,
+                    Delegation = records.FirstOrDefault(record =>
+                        record.EndedAt <= entry.CreatedAt && record.RevokedAt is null)?.Participants,
+                },
+                _ => entry,
+            };
+        }).ToArray();
         return new WorkflowTrackingDto(
             instance.InstanceId, instance.WorkflowName, instance.VersionNumber, instance.BpmnXml,
             instance.Status, instance.CurrentNodeId, ElementIds(WorkflowEventType.NodeEntered),
@@ -34,6 +59,7 @@ internal static class WorkflowTrackingProjection
     {
         var entries = tracking.History
             .Where(entry => entry.EventType is WorkflowEventType.InstanceStarted or WorkflowEventType.TaskCompleted
+                or WorkflowEventType.TaskDelegated or WorkflowEventType.TaskDelegationRevoked
                 or WorkflowEventType.InstanceCompleted or WorkflowEventType.InstanceRejected
                 or WorkflowEventType.InstanceCancelled or WorkflowEventType.InstanceFailed ||
                 entry.EventType == WorkflowEventType.TaskCreated && pendingTaskId.HasValue && entry.TaskId == pendingTaskId)
@@ -57,7 +83,8 @@ internal static class WorkflowTrackingProjection
             .ThenByDescending(entry => entry == terminal)
             .ThenByDescending(entry => entry.Id)
             .Select(entry => new WorkflowActivityDto(entry.EventType, entry.CreatedAt,
-                entry == terminal ? decision?.TaskName : entry.TaskName, entry.Outcome, entry.IsDecisionTask))
+                entry == terminal ? decision?.TaskName : entry.TaskName, entry.Outcome, entry.IsDecisionTask)
+            { Delegation = entry == terminal ? decision?.Delegation : entry.Delegation })
             .ToList();
 
         if (activity.All(entry => entry.Type != WorkflowEventType.InstanceStarted))

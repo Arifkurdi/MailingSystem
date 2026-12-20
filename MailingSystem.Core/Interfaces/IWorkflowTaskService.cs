@@ -1,10 +1,12 @@
 using MailingSystem.Core.DTOs;
+using MailingSystem.Core.Enums;
 
 namespace MailingSystem.Core.Interfaces;
 
 public interface IWorkflowTaskService
 {
-    Task<PagedResult<WorkflowTaskListItemDto>> GetPendingTasksAsync(Guid userId, int page = 1, int pageSize = 20);
+    Task<PagedResult<WorkflowTaskListItemDto>> GetPendingTasksAsync(
+        Guid userId, int page = 1, int pageSize = 20, WorkflowTaskFilter filter = WorkflowTaskFilter.AllVisible);
 
     Task<PagedResult<WorkflowTaskListItemDto>> GetCompletedTasksAsync(Guid userId, int page = 1, int pageSize = 20);
 
@@ -21,4 +23,6 @@ public interface IWorkflowTaskService
     Task<PagedResult<WorkflowRequestDto>> GetAuditRequestsAsync(Guid definitionId, Guid staffId, int page);
 
     Task<int> GetPendingCountAsync(Guid userId);
+
+    Task<IReadOnlyList<UserDto>> GetDelegationCandidatesAsync(Guid taskId, Guid userId, string? query);
 }

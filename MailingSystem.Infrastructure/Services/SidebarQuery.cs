@@ -6,8 +6,10 @@ namespace MailingSystem.Infrastructure.Services;
 
 public sealed record SidebarState(bool ShowWorkflows, int UnreadCount, int PendingCount);
 
-public sealed class SidebarQuery(AppDbContext context)
+public sealed class SidebarQuery(AppDbContext context, WorkflowTaskAccess? taskAccess = null)
 {
+    private readonly WorkflowTaskAccess _taskAccess = taskAccess ?? new WorkflowTaskAccess(context);
+
     public async Task<SidebarState> GetAsync(Guid? userId, bool workflowsEnabled)
     {
         if (userId is not Guid employeeId)
@@ -16,15 +18,14 @@ public sealed class SidebarQuery(AppDbContext context)
         var unread = MailService.UnreadInboxRecipients(context, employeeId);
         var profile = await context.Users.AsNoTracking()
             .Where(user => user.Id == employeeId && user.IsActive)
-            .Select(user => new { user.OrganizationalUnitId, UnreadCount = unread.Count() })
+            .Select(user => (int?)unread.Count())
             .SingleOrDefaultAsync();
         if (profile is null)
             return new(false, 0, 0);
 
         var pendingCount = workflowsEnabled
-            ? await WorkflowTaskEligibility.PendingFor(context.WorkflowTasks.AsNoTracking(), employeeId,
-                profile.OrganizationalUnitId).CountAsync()
+            ? await _taskAccess.GetActionableTasks(employeeId).CountAsync()
             : 0;
-        return new(workflowsEnabled, profile.UnreadCount, pendingCount);
+        return new(workflowsEnabled, profile.Value, pendingCount);
     }
 }

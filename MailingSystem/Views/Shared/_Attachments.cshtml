@@ -1,0 +1,78 @@
+@using MailingSystem.Core.DTOs
+@model IReadOnlyList<AttachmentDto>
+@{
+    var editable = ViewData["AttachmentEditable"] is true;
+    var endpoint = Url.Content("~/api/attachments");
+}
+
+@if (editable || Model.Count > 0)
+{
+    <section class="@(editable ? "compose-attachments border-top px-3 py-2" : "mail-attachments mt-3")"
+             aria-label="@Localizer["Attachments"]" hidden="@(editable && Model.Count == 0)"
+             data-attachment-url="@endpoint" data-upload-error="@Localizer["AttachmentRequestFailed"]"
+             data-waiting="@Localizer["AttachmentWaiting"]" data-uploading="@Localizer["AttachmentUploading"]"
+             data-uploaded="@Localizer["AttachmentUploaded"]" data-uploading-progress="@Localizer["AttachmentProgress", "{0}"]"
+             data-size="@Localizer["AttachmentKiB", "{0}"]" data-too-large="@Localizer["AttachmentFileLimit"]">
+        <h2 class="h6 mb-1">@Localizer["Attachments"] <span data-attachment-count>(@Model.Count)</span></h2>
+        <ul class="list-unstyled mb-0" data-attachment-list>
+            @foreach (var item in Model)
+            {
+                var url = $"{endpoint}/{item.Id}";
+                <li class="attachment-row py-2" data-attachment-id="@item.Id">
+                    <div class="d-flex flex-wrap align-items-baseline gap-2">
+                        <bdi class="text-break">@item.FileName</bdi>
+                        <small class="text-body-secondary">@Localizer["AttachmentKiB", (item.SizeInBytes / 1024d).ToString("N1")]</small>
+                        <a href="@url/download" class="small">@Localizer["AttachmentDownload"]</a>
+                        @if (editable)
+                        {
+                            <button type="button" data-attachment-remove class="btn btn-sm btn-outline-danger">@Localizer["AttachmentRemove"]</button>
+                            <small data-attachment-status class="text-danger" role="status"></small>
+                        }
+                    </div>
+                    @if (!editable)
+                    {
+                        if (item.ContentType is "image/jpeg" or "image/png")
+                        {
+                            <img class="mail-attachment-image" src="@url/preview" alt="@item.FileName" loading="lazy" decoding="async" />
+                        }
+                        else if (item.ContentType == "text/plain")
+                        {
+                            <iframe class="mail-attachment-text" src="@url/preview" title="@item.FileName" loading="lazy" sandbox></iframe>
+                        }
+                        else if (item.ContentType == "application/pdf")
+                        {
+                            <environment include="Development">
+                                <div class="mail-attachment-pdf" data-pdf-url="@url/download"
+                                     data-pdf-page="@Localizer["AttachmentPdfPage", "{0}", "{1}"]"
+                                     data-pdf-unavailable="@Localizer["AttachmentPreviewUnavailable"]">
+                                    <div class="mail-attachment-pdf-pagination mb-2" data-pdf-pagination hidden>
+                                        <button class="btn btn-sm btn-outline-secondary" type="button" data-pdf-prev>@Localizer["AttachmentPdfPrevious"]</button>
+                                        <button class="btn btn-sm btn-outline-secondary" type="button" data-pdf-next>@Localizer["AttachmentPdfNext"]</button>
+                                        <span class="small text-body-secondary" data-pdf-page-status></span>
+                                    </div>
+                                    <div class="mail-attachment-pdf-page">
+                                        <canvas dir="ltr" role="img" aria-label="@item.FileName" hidden></canvas>
+                                        <p class="small text-body-secondary mb-0" role="status" data-pdf-status>@Localizer["AttachmentPreviewLoading"]</p>
+                                    </div>
+                                </div>
+                            </environment>
+                        }
+                    }
+                </li>
+            }
+        </ul>
+        @if (editable)
+        {
+            <template data-attachment-template>
+                <li class="attachment-row d-flex flex-wrap align-items-baseline gap-2 py-2">
+                    <bdi data-attachment-name class="text-break"></bdi>
+                    <small data-attachment-size class="text-body-secondary" hidden></small>
+                    <a data-attachment-download class="small" hidden>@Localizer["AttachmentDownload"]</a>
+                    <button type="button" data-attachment-retry class="btn btn-sm btn-outline-secondary" hidden>@Localizer["AttachmentRetry"]</button>
+                    <button type="button" data-attachment-remove class="btn btn-sm btn-outline-danger">@Localizer["AttachmentRemove"]</button>
+                    <small data-attachment-status role="status"></small>
+                </li>
+            </template>
+        }
+    </section>
+}

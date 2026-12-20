@@ -14,7 +14,7 @@ public class DirectoryServiceTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         await _context.Database.OpenConnectionAsync();
-        await _context.Database.EnsureCreatedAsync();
+        await _context.Database.MigrateAsync();
     }
 
     public Task DisposeAsync() => _context.DisposeAsync().AsTask();
@@ -50,17 +50,19 @@ public class DirectoryServiceTests : IAsyncLifetime
     public async Task UserSearch_WithoutTerm_ReturnsFirstTwentyInNameOrder(string? query)
     {
         var unit = new OrganizationalUnit { Name = "Records" };
-        _context.Users.AddRange(Enumerable.Range(0, 23).Reverse().Select(index => new User
+        var employees = Enumerable.Range(0, 23).Reverse().Select(index => new User
         {
             FullName = $"User {index:D2}",
             Email = $"user{index}@example.test",
             OrganizationalUnit = unit
-        }));
+        }).ToArray();
+        _context.Users.AddRange(employees);
         await _context.SaveChangesAsync();
 
         var results = await new UserService(_context).SearchAsync(query);
 
         Assert.Equal(Enumerable.Range(0, 20).Select(index => $"User {index:D2}"), results.Select(user => user.FullName));
+        Assert.Equal(employees[0].Id, (await new UserService(_context).GetActiveByIdAsync(employees[0].Id, unit.Id))?.Id);
     }
 
     [Fact]
@@ -100,5 +102,83 @@ public class DirectoryServiceTests : IAsyncLifetime
         Assert.Equal(new OrganizationalUnitDto(branch.Id, branch.Name, archive.Id), await service.GetByIdAsync(branch.Id));
         Assert.Null(await service.GetByIdAsync(Guid.NewGuid()));
         Assert.Empty(await service.GetChildrenAsync(branch.Id));
+    }
+
+    [Fact]
+    public async Task RoleDirectory_ReturnsDistinctActiveRolesHeldByActiveDirectMembers()
+    {
+        var finance = new OrganizationalUnit { Name = "Finance" };
+        var it = new OrganizationalUnit { Name = "IT" };
+        var financeBranch = new OrganizationalUnit { Name = "Branch", Parent = finance };
+        var accountant = new Role { Name = "Accountant", Code = "ACCOUNTANT" };
+        var manager = new Role { Name = "Department Manager", Code = "MANAGER" };
+        var auditor = new Role { Name = "Auditor", Code = "AUDITOR" };
+        var engineer = new Role { Name = "Engineer", Code = "ENGINEER" };
+        var inactiveRole = new Role { Name = "Inactive role", Code = "INACTIVE", IsActive = false };
+        var ahmed = AddEmployee("Ahmed", finance, manager, accountant, inactiveRole);
+        AddEmployee("Mohamed", finance, accountant);
+        AddEmployee("Inactive", finance, auditor).IsActive = false;
+        AddEmployee("Branch engineer", financeBranch, engineer);
+        _context.OrganizationalUnits.Add(it);
+        await _context.SaveChangesAsync();
+
+        var service = new RoleService(_context);
+        Assert.Equal(new[] { accountant.Id, auditor.Id, manager.Id, engineer.Id },
+            (await service.GetAllAsync()).Select(role => role.Id));
+        Assert.Equal(new[] { accountant.Id, manager.Id },
+            (await service.GetByDepartmentAsync(finance.Id)).Select(role => role.Id));
+        Assert.Empty(await service.GetByDepartmentAsync(it.Id));
+        Assert.Equal(new RoleDto(inactiveRole.Id, inactiveRole.Name, inactiveRole.Code),
+            await service.GetByIdAsync(inactiveRole.Id));
+        Assert.Null(await service.GetByIdAsync(Guid.NewGuid()));
+
+        ahmed.OrganizationalUnitId = it.Id;
+        await _context.SaveChangesAsync();
+
+        Assert.Equal(accountant.Id, Assert.Single(await service.GetByDepartmentAsync(finance.Id)).Id);
+        Assert.Equal(new[] { accountant.Id, manager.Id },
+            (await service.GetByDepartmentAsync(it.Id)).Select(role => role.Id));
+    }
+
+    [Fact]
+    public async Task UserSearch_IntersectsDepartmentRoleAndTextFilters()
+    {
+        var finance = new OrganizationalUnit { Name = "Finance" };
+        var it = new OrganizationalUnit { Name = "IT" };
+        var accountant = new Role { Name = "Accountant", Code = "ACCOUNTANT" };
+        var manager = new Role { Name = "Department Manager", Code = "MANAGER" };
+        var retiredRole = new Role { Name = "Retired role", Code = "RETIRED", IsActive = false };
+        var ahmed = AddEmployee("Ahmed", finance, manager, accountant, retiredRole);
+        var mohamed = AddEmployee("Mohamed", finance, accountant);
+        var sara = AddEmployee("Sara", finance);
+        var omar = AddEmployee("Omar", it, accountant);
+        AddEmployee("Inactive", finance, accountant).IsActive = false;
+        await _context.SaveChangesAsync();
+
+        var service = new UserService(_context);
+        Assert.Equal(new[] { ahmed.Id, mohamed.Id, sara.Id },
+            (await service.SearchAsync(null, departmentId: finance.Id)).Select(user => user.Id));
+        Assert.Equal(new[] { ahmed.Id, mohamed.Id, omar.Id },
+            (await service.SearchAsync(null, roleId: accountant.Id)).Select(user => user.Id));
+        Assert.Equal(new[] { ahmed.Id, mohamed.Id },
+            (await service.SearchAsync(null, finance.Id, accountant.Id)).Select(user => user.Id));
+        Assert.Equal(ahmed.Id, Assert.Single(await service.SearchAsync(" ahmed@example.test ", finance.Id, accountant.Id)).Id);
+        Assert.Empty(await service.SearchAsync("Sara", finance.Id, accountant.Id));
+        Assert.Empty(await service.SearchAsync(null, roleId: retiredRole.Id));
+        Assert.Empty(await service.SearchAsync(null, roleId: Guid.NewGuid()));
+        Assert.Empty(await service.SearchAsync(null, departmentId: Guid.NewGuid()));
+    }
+
+    private User AddEmployee(string name, OrganizationalUnit unit, params Role[] roles)
+    {
+        var user = new User
+        {
+            FullName = name,
+            Email = $"{name.ToLowerInvariant().Replace(' ', '.')}@example.test",
+            OrganizationalUnit = unit,
+            UserRoles = roles.Select(role => new UserRole { Role = role }).ToList(),
+        };
+        _context.Users.Add(user);
+        return user;
     }
 }

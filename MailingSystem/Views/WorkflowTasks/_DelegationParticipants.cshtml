@@ -1,0 +1,6 @@
+@model MailingSystem.Core.DTOs.WorkflowDelegationParticipantsDto
+
+<div class="small text-body-secondary">
+    @Localizer["DelegatedBy"] <bdi>@Model.DelegatedByName</bdi> ·
+    @Localizer["DelegatedTo"] <bdi>@Model.DelegatedToName</bdi>
+</div>

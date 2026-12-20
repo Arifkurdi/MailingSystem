@@ -1,0 +1,74 @@
+@model MailingSystem.Core.DTOs.WorkflowTaskDetailsDto
+
+@if (Model.CanDelegate)
+{
+    <div class="modal fade delegation-dialog" id="delegation-dialog" tabindex="-1"
+         aria-labelledby="delegation-title" aria-describedby="delegation-authority-note">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <form class="modal-content" id="delegation-form"
+                  data-url="@Url.Action("Delegate", "WorkflowTasksApi", new { id = Model.Task.Id })"
+                  data-candidates-url="@Url.Action("GetDelegationCandidates", "WorkflowTasksApi", new { id = Model.Task.Id })"
+                  data-loading="@Localizer["LoadingDelegationCandidates"]"
+                  data-empty="@Localizer["NoEligibleDelegates"]"
+                  data-search-failed="@Localizer["DelegationSearchFailed"]"
+                  data-invalid="@Localizer["DelegationValidationFailed"]">
+                <div class="modal-header">
+                    <span class="delegation-dialog-icon" aria-hidden="true"><i class="bi bi-person-up"></i></span>
+                    <h2 class="modal-title fs-5" id="delegation-title">@Localizer["DelegateTask"]</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@Localizer["Close"]"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="delegation-field">
+                        <label for="delegate-user" class="form-label" id="delegate-user-label">@Localizer["DelegatedTo"]</label>
+                        <select id="delegate-user" required data-placeholder="@Localizer["SearchEmployee"]">
+                            <option value="">@Localizer["SearchEmployee"]</option>
+                        </select>
+                        <p id="delegation-search-status" class="form-text mb-0" role="status" hidden></p>
+                        <button type="button" id="delegation-search-retry" class="btn btn-link px-0" hidden>@Localizer["RetryEmployeeSearch"]</button>
+                    </div>
+                    <div class="delegation-field">
+                        <label for="delegation-reason" class="form-label">@Localizer["DelegationReasonOptional"]</label>
+                        <textarea id="delegation-reason" class="form-control" maxlength="2000" rows="3" dir="auto"></textarea>
+                    </div>
+                    <p class="delegation-note" id="delegation-authority-note">
+                        <i class="bi bi-info-circle" aria-hidden="true"></i>
+                        <span>@Localizer["DelegationTransfersAuthority"]</span>
+                    </p>
+                    <p class="text-danger mt-2 mb-0" data-delegation-error role="alert" hidden></p>
+                    <button type="button" class="btn btn-link px-0" data-task-reload hidden>@Localizer["RefreshTask"]</button>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn mail-secondary-action" data-bs-dismiss="modal">@Localizer["Cancel"]</button>
+                    <button type="submit" class="btn btn-primary mail-primary-action" id="confirm-delegation" disabled>@Localizer["ConfirmDelegation"]</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+@if (Model.CanRevokeDelegation)
+{
+    <div class="modal fade delegation-dialog" id="revoke-delegation-dialog" tabindex="-1"
+         aria-labelledby="revoke-delegation-title" aria-describedby="revocation-note">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <form class="modal-content" id="revoke-delegation-form"
+                  data-url="@Url.Action("RevokeDelegation", "WorkflowTasksApi", new { id = Model.Task.Id })"
+                  data-invalid="@Localizer["RevocationFailed"]">
+                <div class="modal-header">
+                    <span class="delegation-dialog-icon" aria-hidden="true"><i class="bi bi-person-dash"></i></span>
+                    <h2 class="modal-title fs-5" id="revoke-delegation-title">@Localizer["RevokeDelegation"]</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@Localizer["Close"]"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-0" id="revocation-note">@Localizer["RevokeDelegationConfirmation"]</p>
+                    <p class="text-danger mt-2 mb-0" data-delegation-error role="alert" hidden></p>
+                    <button type="button" class="btn btn-link px-0" data-task-reload hidden>@Localizer["RefreshTask"]</button>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn mail-secondary-action" data-bs-dismiss="modal">@Localizer["Cancel"]</button>
+                    <button type="submit" class="btn btn-danger delegation-revoke-action" id="confirm-revocation">@Localizer["RevokeDelegation"]</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}

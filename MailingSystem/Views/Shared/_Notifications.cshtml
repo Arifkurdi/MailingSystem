@@ -1,0 +1,56 @@
+@inject MailingSystem.Core.Interfaces.ICurrentUser NotificationUser
+
+<div class="dropdown app-notifications" data-notifications
+     data-api="@Url.Action("Get", "Notifications")"
+     data-hub="@Url.Content("~/hubs/notifications")"
+     data-profile="@NotificationUser.UserId"
+     data-since="@DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture)"
+     data-mail-url="@Url.Action("Index", "Details", new { id = Guid.Empty, folder = "Inbox" })"
+     data-task-url="@Url.Action("Details", "WorkflowTasks", new { id = Guid.Empty })"
+     data-tracking-url="@Url.Action("Tracking", "WorkflowTasks", new { id = Guid.Empty })"
+     data-open="@Localizer["OpenNotification"]"
+     data-dismiss="@Localizer["Close"]"
+     data-mark-read="@Localizer["MarkRead"]"
+     data-unread="@Localizer["NotificationUnread"]"
+     data-title="@Localizer["Notifications"]"
+     data-empty="@Localizer["NoNotifications"]"
+     data-error="@Localizer["NotificationLoadError"]"
+     data-update-error="@Localizer["NotificationUpdateError"]"
+     data-mail-received="@Localizer["NewMessage"]"
+     data-task-assigned="@Localizer["NotificationTaskAssigned"]"
+     data-task-approved="@Localizer["WorkflowTaskApproved"]"
+     data-task-rejected="@Localizer["WorkflowTaskRejected"]"
+     data-task-delegated="@Localizer["NotificationTaskDelegated"]"
+     data-task-delegated-detail="@Localizer["NotificationTaskDelegatedBy", "{actor}"]"
+     data-delegation-revoked="@Localizer["NotificationDelegationRevoked"]"
+     data-delegation-revoked-detail="@Localizer["NotificationDelegationRevokedBy", "{actor}"]"
+     data-delegated-task-completed="@Localizer["NotificationDelegatedTaskCompleted"]"
+     data-delegated-task-completed-detail="@Localizer["NotificationDelegatedTaskCompletedBy", "{actor}"]"
+     data-workflow-completed="@Localizer["WorkflowInstanceCompleted"]"
+     data-workflow-rejected="@Localizer["WorkflowInstanceRejected"]">
+    @Html.AntiForgeryToken()
+    <button type="button" class="notification-trigger" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+            aria-expanded="false" aria-controls="notification-panel" aria-label="@Localizer["Notifications"]">
+        <i class="bi bi-bell" aria-hidden="true"></i>
+        <span class="notification-badge" data-notification-count aria-hidden="true" hidden></span>
+    </button>
+    <section class="dropdown-menu dropdown-menu-end notification-panel" id="notification-panel" aria-labelledby="notification-title">
+        <div class="notification-header">
+            <h2 id="notification-title">@Localizer["Notifications"]</h2>
+            <button type="button" class="notification-mark-all" data-mark-all disabled>
+                <i class="bi bi-check2-all" aria-hidden="true"></i>
+                @Localizer["MarkAllNotificationsRead"]
+            </button>
+        </div>
+        <p class="notification-status" data-notification-status role="status"></p>
+        <ul class="notification-list" data-notification-list></ul>
+        <div class="notification-pages">
+            <button type="button" data-previous hidden>
+                <i class="bi bi-chevron-left" aria-hidden="true"></i>@Localizer["Previous"]
+            </button>
+            <button type="button" data-next hidden>
+                @Localizer["Next"]<i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </button>
+        </div>
+    </section>
+</div>

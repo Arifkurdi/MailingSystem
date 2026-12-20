@@ -1,12 +1,21 @@
 using MailingSystem.Core.DTOs;
+using MailingSystem.Core.Entities;
 using MailingSystem.Core.Interfaces;
 using MailingSystem.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using System.Linq.Expressions;
 
 namespace MailingSystem.Infrastructure.Services;
 
 public class UserService : IUserService
 {
+    private static readonly Expression<Func<User, UserDto>> ToDto = user => new UserDto(
+        user.Id,
+        user.FullName,
+        user.Email,
+        user.OrganizationalUnitId,
+        user.OrganizationalUnit.Name);
+
     private readonly AppDbContext _context;
 
     public UserService(AppDbContext context)
@@ -22,20 +31,19 @@ public class UserService : IUserService
         return await _context
             .Users.AsNoTracking()
             .Where(u => u.Id == id)
-            .Select(u => new UserDto(
-                u.Id,
-                u.FullName,
-                u.Email,
-                u.OrganizationalUnitId,
-                u.OrganizationalUnit.Name
-            ))
+            .Select(ToDto)
             .FirstOrDefaultAsync();
     }
 
-    public async Task<IReadOnlyList<UserDto>> SearchAsync(string? searchTerm)
-    {
-        var query = _context.Users.AsNoTracking().Where(u => u.IsActive);
+    public Task<UserDto?> GetActiveByIdAsync(Guid id, Guid? departmentId = null, Guid? roleId = null) =>
+        ActiveUsers(departmentId, roleId).Where(user => user.Id == id).Select(ToDto).FirstOrDefaultAsync();
 
+    public Task<IReadOnlyList<UserDto>> SearchAsync(
+        string? searchTerm, Guid? departmentId = null, Guid? roleId = null) =>
+        SearchDirectoryAsync(ActiveUsers(departmentId, roleId), searchTerm);
+
+    internal static async Task<IReadOnlyList<UserDto>> SearchDirectoryAsync(IQueryable<User> query, string? searchTerm)
+    {
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
             var term = searchTerm.Trim();
@@ -45,30 +53,31 @@ public class UserService : IUserService
 
         return await query
             .OrderBy(u => u.FullName)
+            .ThenBy(u => u.Id)
             .Take(20)
-            .Select(u => new UserDto(
-                u.Id,
-                u.FullName,
-                u.Email,
-                u.OrganizationalUnitId,
-                u.OrganizationalUnit.Name
-            ))
+            .Select(ToDto)
             .ToListAsync();
     }
 
     public async Task<IReadOnlyList<UserDto>> GetByOrganizationalUnitAsync(Guid unitId)
     {
-        return await _context
-            .Users.AsNoTracking()
-            .Where(u => u.OrganizationalUnitId == unitId && u.IsActive)
+        return await ActiveUsers(unitId, null)
             .OrderBy(u => u.FullName)
-            .Select(u => new UserDto(
-                u.Id,
-                u.FullName,
-                u.Email,
-                u.OrganizationalUnitId,
-                u.OrganizationalUnit.Name
-            ))
+            .Select(ToDto)
             .ToListAsync();
+    }
+
+    private IQueryable<User> ActiveUsers(Guid? departmentId, Guid? roleId)
+    {
+        var query = _context.Users.AsNoTracking().Where(user => user.IsActive);
+
+        if (departmentId is Guid unitId)
+            query = query.Where(user => user.OrganizationalUnitId == unitId);
+
+        if (roleId is Guid requiredRoleId)
+            query = query.Where(user => user.UserRoles.Any(membership =>
+                membership.RoleId == requiredRoleId && membership.Role.IsActive));
+
+        return query;
     }
 }

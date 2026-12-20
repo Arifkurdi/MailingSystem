@@ -2,6 +2,15 @@
 @{
     ViewData["Title"] = "WorkflowDesigner";
     var routes = new { id = Model.VersionId };
+    string[] assignmentKeys = [
+        "AssignmentType", "UserAssignment", "DepartmentAssignment", "RoleAssignment",
+        "AssignedDepartment", "AssignedRole", "AssignedUser", "AnyEligibleEmployee",
+        "SelectDepartmentFirst", "SelectRoleFirst", "NoAvailableRoles", "NoEligibleEmployees",
+        "AssignmentUnavailable", "InvalidAssignedDepartment", "LoadDepartmentRolesFailed",
+        "LoadingDepartmentRoles", "DepartmentManagerApproval"
+    ];
+    var assignmentLabels = System.Text.Json.JsonSerializer.Serialize(
+        assignmentKeys.ToDictionary(key => key, key => Localizer[key].Value));
 }
 
 @Html.AntiForgeryToken()
@@ -11,6 +20,8 @@
          data-validate-url="@Url.Action("Validate", "WorkflowApi", routes)"
          data-publish-url="@Url.Action("Publish", "WorkflowApi", routes)"
          data-units-url="@Url.Action("GetAll", "OrganizationalUnits")"
+         data-roles-url="@Url.Action("GetRoles", "OrganizationalUnits", new { id = Guid.Empty })"
+         data-assignment-labels="@assignmentLabels"
          data-users-url="@Url.Action("Search", "Users")"
          data-assignee-url="@Url.Action("GetAssignee", "WorkflowApi", new { id = Guid.Empty })">
     <header class="workflow-header workflow-page-heading">

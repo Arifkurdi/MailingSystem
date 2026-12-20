@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:project="urn:project:workflow:1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="ResignationDefinitions" targetNamespace="urn:project:workflow:examples">
+  <bpmn:process id="Resignation" isExecutable="true">
+    <bpmn:startEvent id="Start">
+      <bpmn:outgoing>Begin</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="HRApproval" name="HR Approval">
+      <bpmn:extensionElements>
+        <project:userTaskSettings assignmentType="department" assignedDepartment="00000000-0000-0000-0000-000000000001" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Begin</bpmn:incoming>
+      <bpmn:outgoing>ReviewHR</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="HRDecision">
+      <bpmn:incoming>ReviewHR</bpmn:incoming>
+      <bpmn:outgoing>HRAccept</bpmn:outgoing>
+      <bpmn:outgoing>HRDecline</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="ITApproval" name="IT Approval">
+      <bpmn:extensionElements>
+        <project:userTaskSettings assignmentType="role" assignedRole="00000000-0000-0000-0001-000000000002" assignedDepartment="00000000-0000-0000-0000-000000000002" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>HRAccept</bpmn:incoming>
+      <bpmn:outgoing>ReviewIT</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="ITDecision">
+      <bpmn:incoming>ReviewIT</bpmn:incoming>
+      <bpmn:outgoing>ITAccept</bpmn:outgoing>
+      <bpmn:outgoing>ITDecline</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="FinanceApproval" name="Finance Approval">
+      <bpmn:extensionElements>
+        <project:userTaskSettings assignmentType="role" assignedRole="00000000-0000-0000-0001-000000000003" assignedDepartment="00000000-0000-0000-0000-000000000003" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>ITAccept</bpmn:incoming>
+      <bpmn:outgoing>ReviewFinance</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="FinanceDecision">
+      <bpmn:incoming>ReviewFinance</bpmn:incoming>
+      <bpmn:outgoing>FinanceAccept</bpmn:outgoing>
+      <bpmn:outgoing>FinanceDecline</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="ApprovedEnd" name="Accepted">
+      <bpmn:extensionElements>
+        <project:endEventSettings outcome="approved" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>FinanceAccept</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="RejectedEnd" name="Declined">
+      <bpmn:extensionElements>
+        <project:endEventSettings outcome="rejected" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>HRDecline</bpmn:incoming>
+      <bpmn:incoming>ITDecline</bpmn:incoming>
+      <bpmn:incoming>FinanceDecline</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Begin" sourceRef="Start" targetRef="HRApproval" />
+    <bpmn:sequenceFlow id="ReviewHR" sourceRef="HRApproval" targetRef="HRDecision" />
+    <bpmn:sequenceFlow id="HRAccept" sourceRef="HRDecision" targetRef="ITApproval">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" language="urn:project:workflow:conditions:1">{"combine":"and","rules":[{"field":"decision","operator":"equals","value":"approved"}]}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="HRDecline" sourceRef="HRDecision" targetRef="RejectedEnd">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" language="urn:project:workflow:conditions:1">{"combine":"and","rules":[{"field":"decision","operator":"equals","value":"rejected"}]}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="ReviewIT" sourceRef="ITApproval" targetRef="ITDecision" />
+    <bpmn:sequenceFlow id="ITAccept" sourceRef="ITDecision" targetRef="FinanceApproval">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" language="urn:project:workflow:conditions:1">{"combine":"and","rules":[{"field":"decision","operator":"equals","value":"approved"}]}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="ITDecline" sourceRef="ITDecision" targetRef="RejectedEnd">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" language="urn:project:workflow:conditions:1">{"combine":"and","rules":[{"field":"decision","operator":"equals","value":"rejected"}]}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="ReviewFinance" sourceRef="FinanceApproval" targetRef="FinanceDecision" />
+    <bpmn:sequenceFlow id="FinanceAccept" sourceRef="FinanceDecision" targetRef="ApprovedEnd">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" language="urn:project:workflow:conditions:1">{"combine":"and","rules":[{"field":"decision","operator":"equals","value":"approved"}]}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="FinanceDecline" sourceRef="FinanceDecision" targetRef="RejectedEnd">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" language="urn:project:workflow:conditions:1">{"combine":"and","rules":[{"field":"decision","operator":"equals","value":"rejected"}]}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="ResignationDiagram">
+    <bpmndi:BPMNPlane id="ResignationPlane" bpmnElement="Resignation">
+      <bpmndi:BPMNShape id="Start_di" bpmnElement="Start">
+        <dc:Bounds x="80" y="122" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="HRApproval_di" bpmnElement="HRApproval">
+        <dc:Bounds x="160" y="100" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="HRDecision_di" bpmnElement="HRDecision" isMarkerVisible="true">
+        <dc:Bounds x="300" y="115" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ITApproval_di" bpmnElement="ITApproval">
+        <dc:Bounds x="390" y="100" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ITDecision_di" bpmnElement="ITDecision" isMarkerVisible="true">
+        <dc:Bounds x="530" y="115" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="FinanceApproval_di" bpmnElement="FinanceApproval">
+        <dc:Bounds x="620" y="100" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="FinanceDecision_di" bpmnElement="FinanceDecision" isMarkerVisible="true">
+        <dc:Bounds x="760" y="115" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ApprovedEnd_di" bpmnElement="ApprovedEnd">
+        <dc:Bounds x="848" y="122" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="RejectedEnd_di" bpmnElement="RejectedEnd">
+        <dc:Bounds x="848" y="300" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Begin_di" bpmnElement="Begin">
+        <di:waypoint x="116" y="140" />
+        <di:waypoint x="160" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ReviewHR_di" bpmnElement="ReviewHR">
+        <di:waypoint x="260" y="140" />
+        <di:waypoint x="300" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="HRAccept_di" bpmnElement="HRAccept">
+        <di:waypoint x="350" y="140" />
+        <di:waypoint x="390" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="HRDecline_di" bpmnElement="HRDecline">
+        <di:waypoint x="325" y="165" />
+        <di:waypoint x="325" y="318" />
+        <di:waypoint x="848" y="318" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ReviewIT_di" bpmnElement="ReviewIT">
+        <di:waypoint x="490" y="140" />
+        <di:waypoint x="530" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ITAccept_di" bpmnElement="ITAccept">
+        <di:waypoint x="580" y="140" />
+        <di:waypoint x="620" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ITDecline_di" bpmnElement="ITDecline">
+        <di:waypoint x="555" y="165" />
+        <di:waypoint x="555" y="278" />
+        <di:waypoint x="866" y="278" />
+        <di:waypoint x="866" y="300" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ReviewFinance_di" bpmnElement="ReviewFinance">
+        <di:waypoint x="720" y="140" />
+        <di:waypoint x="760" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="FinanceAccept_di" bpmnElement="FinanceAccept">
+        <di:waypoint x="810" y="140" />
+        <di:waypoint x="848" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="FinanceDecline_di" bpmnElement="FinanceDecline">
+        <di:waypoint x="785" y="165" />
+        <di:waypoint x="785" y="238" />
+        <di:waypoint x="886" y="238" />
+        <di:waypoint x="886" y="318" />
+        <di:waypoint x="884" y="318" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

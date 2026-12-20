@@ -12,11 +12,13 @@
                 <div asp-validation-summary="All" class="text-danger"></div>
                 <div class="compose-field">
                     <label asp-for="Name">@Localizer["WorkflowName"]</label>
-                    <input asp-for="Name" maxlength="200" required dir="auto" />
+                    <input asp-for="Name" class="" maxlength="200" required dir="auto"
+                           style="border: 1px solid #cfcfcf;" />
                 </div>
                 <div class="compose-field">
                     <label asp-for="Description">@Localizer["WorkflowDescription"]</label>
-                    <textarea asp-for="Description" maxlength="1000" rows="4" dir="auto"></textarea>
+                    <textarea asp-for="Description" maxlength="1000" rows="4" dir="auto"
+                              style="border: 1px solid #cfcfcf;"></textarea>
                 </div>
             </div>
             <div class="compose-footer">

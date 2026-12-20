@@ -10,9 +10,15 @@ public class AppDbContext : DbContext
 
     public DbSet<User> Users => Set<User>();
 
+    public DbSet<Role> Roles => Set<Role>();
+
+    public DbSet<UserRole> UserRoles => Set<UserRole>();
+
     public DbSet<OrganizationalUnit> OrganizationalUnits => Set<OrganizationalUnit>();
 
     public DbSet<Mail> Mails => Set<Mail>();
+
+    public DbSet<MailAttachment> MailAttachments => Set<MailAttachment>();
 
     public DbSet<MailRecipient> MailRecipients => Set<MailRecipient>();
 
@@ -24,7 +30,11 @@ public class AppDbContext : DbContext
 
     public DbSet<WorkflowTask> WorkflowTasks => Set<WorkflowTask>();
 
+    public DbSet<WorkflowTaskDelegation> WorkflowTaskDelegations => Set<WorkflowTaskDelegation>();
+
     public DbSet<WorkflowHistory> WorkflowHistory => Set<WorkflowHistory>();
+
+    public DbSet<Notification> Notifications => Set<Notification>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -62,9 +62,10 @@ public class WorkflowApiController(IWorkflowService workflows, ICurrentUser curr
     });
 
     [HttpGet("assignees/{id:guid}")]
-    public async Task<IActionResult> GetAssignee(Guid id, [FromServices] IUserService users)
+    public async Task<IActionResult> GetAssignee(
+        Guid id, [FromServices] IUserService users, [FromQuery] Guid? departmentId, [FromQuery] Guid? roleId)
     {
-        var user = await users.GetByIdAsync(id);
+        var user = await users.GetActiveByIdAsync(id, departmentId, roleId);
         return user is null ? NotFound() : Ok(user);
     }
 

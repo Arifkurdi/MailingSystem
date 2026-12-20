@@ -67,11 +67,11 @@
                        aria-current="@(activeWorkflowSection == "pending" ? "page" : null)">
                         <i class="bi bi-list-task" aria-hidden="true"></i>
                         <span>@Localizer["WorkflowPendingTasks"]</span>
-                        @if (pendingCount > 0)
-                        {
-                            <span class="folder-unread-count" data-workflow-pending-count="@pendingCount"
-                                  aria-label="@Localizer["WorkflowPendingCount", pendingCount]">@pendingCount</span>
-                        }
+                        <span class="folder-unread-count" data-workflow-pending-count="@pendingCount"
+                              data-count-url="@Url.Action("GetPendingCount", "WorkflowTasksApi")"
+                              data-count-label="@Localizer["WorkflowPendingCount", "{count}"]"
+                              aria-label="@Localizer["WorkflowPendingCount", pendingCount]"
+                              hidden="@(pendingCount == 0)">@pendingCount</span>
                     </a>
                 </li>
                 <li class="nav-item">

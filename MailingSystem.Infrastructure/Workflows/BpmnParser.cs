@@ -22,9 +22,11 @@ public class BpmnParser(BpmnValidator validator)
         return graph!;
     }
 
-    internal WorkflowValidationResult Validate(string xml, out WorkflowGraph? graph)
+    internal WorkflowValidationResult Validate(
+        string xml, out WorkflowGraph? graph)
     {
         graph = null;
+
         var structural = validator.Validate(xml, out var document);
         if (!structural.IsValid)
             return structural;
@@ -84,18 +86,32 @@ public class BpmnParser(BpmnValidator validator)
         if (settings.Count != 1)
             throw new ValidationException($"User task {taskId} must have exactly one assignment.");
 
-        var type = (string?)settings[0].Attribute("assignmentType");
-        var (assignment, attribute) = type switch
+        var assignment = settings[0];
+        var type = (string?)assignment.Attribute("assignmentType");
+        var userId = ReadGuid("assignedUser", "user");
+        var departmentId = ReadGuid("assignedDepartment", "department");
+        var roleId = ReadGuid("assignedRole", "role");
+        return type switch
         {
-            "user" => (AssignmentType.User, "assignedUser"),
-            "department" => (AssignmentType.Department, "assignedDepartment"),
-            _ => throw new ValidationException($"User task {taskId} must be assigned to a user or department."),
+            "user" when userId is null => throw InvalidId("user"),
+            "department" or "role" when departmentId is null => throw InvalidId("department"),
+            "role" when roleId is null => throw InvalidId("role"),
+            "user" when departmentId is null && roleId is null => new(AssignmentType.User, UserId: userId),
+            "department" when userId is null && roleId is null => new(AssignmentType.Department, DepartmentId: departmentId),
+            "role" => new(AssignmentType.Role, userId, departmentId, roleId),
+            _ => throw new ValidationException($"User task {taskId} has an invalid assignment configuration."),
         };
 
-        if (!Guid.TryParse((string?)settings[0].Attribute(attribute), out var id) || id == Guid.Empty)
-            throw new ValidationException($"User task {taskId} requires a valid {type} ID.");
+        Guid? ReadGuid(string attribute, string target)
+        {
+            var value = (string?)assignment.Attribute(attribute);
+            if (string.IsNullOrWhiteSpace(value))
+                return null;
+            return Guid.TryParse(value, out var id) && id != Guid.Empty ? id : throw InvalidId(target);
+        }
 
-        return new TaskAssignment(assignment, id.ToString("D"));
+        ValidationException InvalidId(string target) =>
+            new($"User task {taskId} requires a valid {target} ID.");
     }
 
     private static WorkflowTaskOutcome ParseEndOutcome(XElement element, string id)

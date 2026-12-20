@@ -4,13 +4,17 @@
 @{
     ViewData["Title"] = "WorkflowTaskDetails";
     var completed = Model.Task.Status == WorkflowTaskStatus.Completed;
+    var showDecision = Model.CanComplete && Model.AllowedOutcomes.Count > 0;
+    var showActions = showDecision || Model.CanDelegate || Model.CanRevokeDelegation;
+    var filter = completed ? null : ViewData["WorkflowTaskFilter"];
     ViewData["ActiveWorkflowSection"] = completed ? "completed" : "pending";
 }
 
 <section class="mail-details">
     <article class="message-card">
         <div class="details-toolbar">
-            <a asp-action="Index" asp-route-completed="@(completed ? true : (bool?)null)" class="action-button">
+            <a asp-action="Index" asp-route-completed="@(completed ? true : (bool?)null)" asp-route-filter="@filter"
+               class="action-button">
                 <i class="bi @(CultureInfo.CurrentUICulture.TextInfo.IsRightToLeft ? "bi-arrow-right" : "bi-arrow-left")"
                    aria-hidden="true"></i>
                 @Localizer[completed ? "WorkflowCompletedTasks" : "WorkflowPendingTasks"]
@@ -30,66 +34,173 @@
                 <dd class="col-sm-8" dir="auto">@Model.Task.InitiatorName</dd>
                 <dt class="col-sm-4">@Localizer["WorkflowCurrentTask"]</dt>
                 <dd class="col-sm-8" dir="auto">@Model.Task.TaskName</dd>
-                <dt class="col-sm-4">@Localizer[Model.Task.AssignedUserName is null ? "WorkflowAssignedUnit" : "WorkflowAssignedUser"]</dt>
-                <dd class="col-sm-8" dir="auto">@(Model.Task.AssignedUserName ?? Model.Task.AssignedUnitName)</dd>
+                @* <dt class="col-sm-4">@Localizer["AssignmentType"]</dt>
+                <dd class="col-sm-8">@Localizer[Model.Task.AssignmentType switch
+                    {
+                        AssignmentType.Role => "RoleAssignment",
+                        AssignmentType.Department => "DepartmentAssignment",
+                        _ => "UserAssignment",
+                    }]</dd> *@
+                @if (Model.Task.AssignedUnitName is { } department)
+                {
+                    <dt class="col-sm-4">@Localizer["WorkflowAssignedUnit"]</dt>
+                    <dd class="col-sm-8" dir="auto">@department</dd>
+                }
+                @if (Model.Task.AssignedRoleName is { } role)
+                {
+                    <dt class="col-sm-4">@Localizer["AssignedRole"]</dt>
+                    <dd class="col-sm-8" dir="auto">@role</dd>
+                }
+                @if (Model.Task.AssignedUserName is { } employee)
+                {
+                    <dt class="col-sm-4">@Localizer["OriginalAssignee"]</dt>
+                    <dd class="col-sm-8" dir="auto">@employee</dd>
+                }
+                @if (Model.ActiveDelegation is { } active)
+                {
+                    <dt class="col-sm-4">@Localizer["EffectiveAssignee"]</dt>
+                    <dd class="col-sm-8"><bdi>@active.DelegatedToName</bdi></dd>
+                    <dt class="col-sm-4">@Localizer["DelegatedBy"]</dt>
+                    <dd class="col-sm-8"><bdi>@active.DelegatedByName</bdi></dd>
+                }
+                @if (Model.Task.RequiresDepartmentManager)
+                {
+                    <dt class="col-sm-4">@Localizer["WorkflowRequiredAuthority"]</dt>
+                    <dd class="col-sm-8">@Localizer["DepartmentManagerApproval"]</dd>
+                }
+                @if (!completed)
+                {
+                    @* <dt class="col-sm-4">@Localizer["WorkflowYourAccess"]</dt>
+                    <dd class="col-sm-8">@Localizer[Model.CanComplete ? "WorkflowDecisionAuthority" : Model.CanAssist ?
+                                          "WorkflowReadOnlyAssistance" : "WorkflowReadOnly"]</dd> *@
+                }
                 @if (completed)
                 {
                     <dt class="col-sm-4">@Localizer["WorkflowTaskOutcome"]</dt>
-                    <dd class="col-sm-8">@Localizer[WorkflowTaskLabels.Outcome(Model.Task.Outcome, Model.Task.IsDecisionTask)]</dd>
-                    <dt class="col-sm-4">@Localizer["WorkflowCompletedBy"]</dt>
-                    <dd class="col-sm-8" dir="auto">@Model.CompletedByName</dd>
-                    @if (Model.Task.CompletedAt is { } completedAt)
-                    {
-                        <dt class="col-sm-4">@Localizer["WorkflowCompletedAt"]</dt>
-                        <dd class="col-sm-8"><time datetime="@completedAt.ToString("O")">@completedAt.ToString("g")</time></dd>
+                    <dd class="col-sm-8">@Localizer[WorkflowTaskLabels.Outcome(Model.Task.Outcome,
+                                                                                                                                                Model.Task.IsDecisionTask)]</dd>
+                        <dt class="col-sm-4">@Localizer["WorkflowCompletedBy"]</dt>
+                        <dd class="col-sm-8" dir="auto">@Model.CompletedByName</dd>
+                        @if (Model.Task.CompletedAt is { } completedAt)
+                        {
+                            <dt class="col-sm-4">@Localizer["WorkflowCompletedAt"]</dt>
+                            <dd class="col-sm-8"><time datetime="@completedAt.ToString("O")">@completedAt.ToString("g")</time></dd>
+                        }
                     }
-                }
-            </dl>
-        </header>
+                </dl>
+            </header>
 
-        <partial name="_MailBody" model="Model.Mail.Body" />
+            <partial name="_MailBody" model="Model.Mail.Body" />
+            <partial name="_Attachments" model="Model.Mail.Attachments" />
 
-        @if (completed && !string.IsNullOrWhiteSpace(Model.Comment))
-        {
-            <div class="message-header border-top">
-                <h2 class="h6">@Localizer["WorkflowTaskComment"]</h2>
-                <p class="mb-0 text-break workflow-task-comment" dir="auto">@Model.Comment</p>
-            </div>
-        }
-        @if (Model.AllowedOutcomes.Count > 0)
-        {
-            <div id="workflow-task"
-                 data-complete-url="@Url.Action("Complete", "WorkflowTasksApi", new { id = Model.Task.Id })"
-                 data-pending-url="@Url.Action("Index", "WorkflowTasks")" data-version="@Model.Version"
-                 data-confirm="@Localizer["WorkflowTaskConfirm"]" data-refresh="@Localizer["WorkflowTaskRefresh"]"
-                 data-failure="@Localizer["WorkflowTaskActionFailed"]">
-                @Html.AntiForgeryToken()
-                <div class="compose-envelope border-top">
-                    <div class="compose-field">
-                        <label for="task-comment">@Localizer["WorkflowTaskCommentOptional"]</label>
-                        <textarea id="task-comment" maxlength="2000" rows="3" dir="auto"></textarea>
+            @if (completed && !string.IsNullOrWhiteSpace(Model.Comment))
+            {
+                <div class="message-header border-top">
+                    <h2 class="h6">@Localizer["WorkflowTaskComment"]</h2>
+                    <p class="mb-0 text-break workflow-task-comment" dir="auto">@Model.Comment</p>
+                </div>
+            }
+            @if (Model.DelegationHistory.Count > 0)
+            {
+                <details class="message-header border-top workflow-delegation-history">
+                    <summary class="fw-semibold">@Localizer["DelegationHistory"]</summary>
+                    <ul class="list-unstyled small mb-0 mt-2">
+                        @foreach (var record in Model.DelegationHistory)
+                        {
+                            <li class="py-2">
+                                <div><strong>@Localizer["DelegatedBy"]</strong> <bdi>@record.DelegatedByName</bdi></div>
+                                <div><strong>@Localizer["DelegatedTo"]</strong> <bdi>@record.DelegatedToName</bdi></div>
+                                <div class="text-body-secondary">
+                                    @Localizer["WorkflowEventTaskDelegated"]
+                                    <time
+                                    datetime="@WorkflowRequesterLabels.Utc(record.CreatedAt).ToString("O")">@record.CreatedAt.ToString("g")</time>
+                                </div>
+                                @if (record.EndedAt is { } endedAt)
+                                {
+                                    <div class="text-body-secondary">
+                                        @Localizer[record.RevokedAt.HasValue ? "WorkflowEventTaskDelegationRevoked" :
+                    "DelegationCompleted"]
+                                        <time
+                                        datetime="@WorkflowRequesterLabels.Utc(endedAt).ToString("O")">@endedAt.ToString("g")</time>
+                                    </div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(record.Reason))
+                                {
+                                    <p class="workflow-task-comment mt-1 mb-0 text-break" dir="auto">
+                                        <strong>@Localizer["DelegationReason"]:</strong> <bdi>@record.Reason</bdi>
+                                    </p>
+                                }
+                            </li>
+                        }
+                    </ul>
+                </details>
+            }
+            @if (showActions)
+            {
+                <div id="workflow-task"
+                     data-complete-url="@Url.Action("Complete", "WorkflowTasksApi", new { id = Model.Task.Id })"
+                     data-pending-url="@Url.Action("Index", "WorkflowTasks", new { filter })" data-version="@Model.Version"
+                     data-confirm="@Localizer["WorkflowTaskConfirm"]" data-refresh="@Localizer["WorkflowTaskRefresh"]"
+                     data-failure="@Localizer["WorkflowTaskActionFailed"]">
+                    @Html.AntiForgeryToken()
+                    <div class="compose-envelope border-top">
+                        @if (showDecision)
+                        {
+                            <div class="compose-field">
+                                <label for="task-comment">@Localizer["WorkflowTaskCommentOptional"]</label>
+                                <textarea id="task-comment" maxlength="2000" rows="3" dir="auto"></textarea>
+                            </div>
+                        }
+                        <p id="task-action-status" class="text-danger mt-2 mb-0" role="status" hidden></p>
+                        <button type="button" class="btn btn-link px-0" data-task-reload
+                                hidden>@Localizer["RefreshTask"]</button>
                     </div>
-                    <p id="task-action-status" class="text-danger mt-2" role="status" hidden></p>
-                </div>
-                <div class="compose-footer">
-                    @foreach (var outcome in Model.AllowedOutcomes)
-                    {
-                        var rejected = outcome == WorkflowTaskOutcome.Rejected;
-                        var label = rejected ? "WorkflowRejectTask" : Model.AllowedOutcomes.Count == 1
-                            ? "WorkflowCompleteTask" : "WorkflowApproveTask";
-                        <button type="button" class="btn @(rejected ? "btn-outline-danger" : "btn-primary mail-primary-action")"
-                                data-outcome="@((int)outcome)">@Localizer[label]</button>
-                    }
-                </div>
-            </div>
-        }
-        else if (!completed)
-        {
-            <p class="message-header text-body-secondary mb-0">@Localizer["WorkflowTaskActionsUnavailable"]</p>
-        }
-    </article>
-</section>
+                    <div class="compose-footer flex-wrap gap-2 justify-between">
+                        @if (Model.CanDelegate)
+                        {
+                            <button type="button" class="btn btn-outline-primary" id="delegate-task-button" data-task-command
+                                    data-bs-toggle="modal" data-bs-target="#delegation-dialog" aria-haspopup="dialog">
+                                @Localizer["DelegateTask"]
+                                <i class="bi bi-arrow-90deg-right" aria-hidden="true"></i>
+                            </button>
+                        }
+                        @if (Model.CanRevokeDelegation)
+                        {
+                            <button type="button" class="btn btn-outline-danger" id="revoke-delegation-button" data-task-command
+                                    data-bs-toggle="modal" data-bs-target="#revoke-delegation-dialog" aria-haspopup="dialog">
+                                @Localizer["RevokeDelegation"]
+                            </button>
+                        }
+                        <div class="actionsbuttons">
 
-@section Scripts {
-    <script src="~/js/workflow/workflow-tasks.js" asp-append-version="true" defer></script>
-}
+                            @foreach (var outcome in showDecision ? Model.AllowedOutcomes : [])
+                            {
+                                var rejected = outcome == WorkflowTaskOutcome.Rejected;
+                                var label = rejected ? "WorkflowRejectTask" : Model.AllowedOutcomes.Count == 1
+                                    ? "WorkflowCompleteTask" : "WorkflowApproveTask";
+                                <button type="button"
+                                        class="btn @(rejected ? "btn-outline-danger" : "btn-primary mail-primary-action")"
+                                        data-task-command data-outcome="@((int)outcome)">@Localizer[label]</button>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+            else if (!completed && Model.ActiveDelegation is null && !Model.CanAssist)
+            {
+                <p class="message-header text-body-secondary mb-0">@Localizer["WorkflowTaskActionsUnavailable"]</p>
+            }
+        </article>
+    </section>
+
+    @if (Model.CanDelegate || Model.CanRevokeDelegation)
+    {
+        <partial name="_DelegationDialog" model="Model" />
+    }
+
+    @section Scripts {
+        @if (showActions)
+        {
+            <script type="module" src="~/js/workflow/workflow-tasks.js" asp-append-version="true"></script>
+        }
+    }

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using MailingSystem.Core.Enums;
 using MailingSystem.Core.Interfaces;
 using MailingSystem.ViewModel;
 using Microsoft.AspNetCore.Mvc;
@@ -11,18 +12,19 @@ namespace MailingSystem.Controllers;
 public class WorkflowTasksController(IWorkflowTaskService tasks, ICurrentUser currentUser) : Controller
 {
     [HttpGet("")]
-    public Task<IActionResult> Index(bool completed = false, int page = 1) => ReadAsync(async () =>
+    public Task<IActionResult> Index(bool completed = false, int page = 1, WorkflowTaskFilter filter = WorkflowTaskFilter.AllVisible) => ReadAsync(async () =>
     {
         var result = completed
             ? await tasks.GetCompletedTasksAsync(currentUser.UserId, page)
-            : await tasks.GetPendingTasksAsync(currentUser.UserId, page);
-        return View(new WorkflowTaskPageViewModel(result, completed));
+            : await tasks.GetPendingTasksAsync(currentUser.UserId, page, filter: filter);
+        return View(new WorkflowTaskPageViewModel(result, completed, filter));
     });
 
     [HttpGet("Details/{id:guid}")]
-    public Task<IActionResult> Details(Guid id) => ReadAsync(async () =>
+    public Task<IActionResult> Details(Guid id, WorkflowTaskFilter? filter = null) => ReadAsync(async () =>
     {
         var task = await tasks.GetTaskAsync(id, currentUser.UserId);
+        ViewData["WorkflowTaskFilter"] = filter;
         return task is null ? NotFound() : View(task);
     });
 

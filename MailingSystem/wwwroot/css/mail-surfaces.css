@@ -382,3 +382,52 @@
     flex-wrap: wrap;
   }
 }
+
+.mail-attachments .attachment-row + .attachment-row {
+  border-block-start: 1px solid var(--bs-border-color);
+}
+
+.mail-attachment-image,
+.mail-attachment-text,
+.mail-attachment-pdf {
+  display: block;
+  max-inline-size: 100%;
+  margin-block: .5rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: .375rem;
+}
+
+.mail-attachment-image {
+  max-block-size: 38rem;
+  object-fit: contain;
+}
+
+.mail-attachment-text {
+  inline-size: 100%;
+  block-size: 16rem;
+}
+
+.mail-attachment-pdf {
+  padding: .5rem;
+  background: var(--bs-tertiary-bg);
+}
+
+.mail-attachment-pdf-pagination:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+
+.mail-attachment-pdf-page {
+  max-block-size: 38rem;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.mail-attachment-pdf-page canvas:not([hidden]) {
+  display: block;
+  max-inline-size: 100%;
+  block-size: auto;
+  margin-inline: auto;
+}

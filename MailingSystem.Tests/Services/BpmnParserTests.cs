@@ -46,7 +46,7 @@ public class BpmnParserTests
         var review = graph.GetNextNode("start");
 
         Assert.Equal("review", review.Name);
-        Assert.Equal(new TaskAssignment(AssignmentType.User, EmployeeId.ToString("D")), review.Assignment);
+        Assert.Equal(new TaskAssignment(AssignmentType.User, UserId: EmployeeId), review.Assignment);
         Assert.Equal(WorkflowTaskOutcome.Approved, graph.GetNextNode(review.Id).EndOutcome);
         Assert.Throws<InvalidOperationException>(() => graph.ResolveGateway(review.Id, WorkflowTaskOutcome.Approved));
         Assert.Throws<InvalidOperationException>(() => graph.GetNode("REVIEW"));
@@ -93,7 +93,13 @@ public class BpmnParserTests
     [Theory]
     [InlineData("", "must have exactly one assignment")]
     [InlineData("""<project:userTaskSettings assignmentType="role" assignedRole="department-manager" />""",
-        "must be assigned to a user or department")]
+        "requires a valid role ID")]
+    [InlineData("""<project:userTaskSettings assignmentType="role" assignedRole="c29179c5-72e8-4e94-8a77-82996c463a46" />""",
+        "requires a valid department ID")]
+    [InlineData("""<project:userTaskSettings assignmentType="role" assignedDepartment="c29179c5-72e8-4e94-8a77-82996c463a46" />""",
+        "requires a valid role ID")]
+    [InlineData("""<project:userTaskSettings assignmentType="department" assignedDepartment="c29179c5-72e8-4e94-8a77-82996c463a46" assignedUser="c29179c5-72e8-4e94-8a77-82996c463a46" />""",
+        "invalid assignment configuration")]
     [InlineData("""<project:userTaskSettings assignmentType="user" assignedUser="invalid" />""",
         "requires a valid user ID")]
     [InlineData("""<project:userTaskSettings assignmentType="department" assignedDepartment="00000000-0000-0000-0000-000000000000" />""",
@@ -105,6 +111,30 @@ public class BpmnParserTests
             assignmentXml
         );
         AssertInvalid(xml, error);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Parse_RoleAssignmentKeepsAllIds(bool specific)
+    {
+        var department = Guid.NewGuid();
+        var role = Guid.NewGuid();
+        var user = specific ? $" assignedUser=\"{EmployeeId}\"" : "";
+        var xml = BpmnTestDiagrams.Sequential(EmployeeId).Replace(
+            $"assignmentType=\"user\" assignedUser=\"{EmployeeId}\"",
+            $"assignmentType=\"role\" assignedDepartment=\"{department}\" assignedRole=\"{role}\"{user}");
+
+        Assert.Equal(new TaskAssignment(AssignmentType.Role, specific ? EmployeeId : null, department, role),
+            _parser.Parse(xml).GetNode("review").Assignment);
+    }
+
+    [Fact]
+    public void Parse_RejectsRoleAttributesOnUserAssignments()
+    {
+        var xml = BpmnTestDiagrams.Sequential(EmployeeId).Replace(
+            $"assignedUser=\"{EmployeeId}\"", $"assignedUser=\"{EmployeeId}\" assignedRole=\"obsolete-label\"");
+        AssertInvalid(xml, "requires a valid role ID");
     }
 
     [Theory]
@@ -229,7 +259,8 @@ public class BpmnParserTests
     {
         Assert.Equal(taskId, task.Id);
         Assert.Equal(WorkflowNodeType.UserTask, task.Type);
-        Assert.Equal(new TaskAssignment(AssignmentType.Department, $"00000000-0000-0000-0000-{department:D12}"), task.Assignment);
+        Assert.Equal(new TaskAssignment(AssignmentType.Department,
+            DepartmentId: Guid.Parse($"00000000-0000-0000-0000-{department:D12}")), task.Assignment);
         var gateway = graph.GetNextNode(taskId);
         Assert.Equal(gatewayId, gateway.Id);
         var rejected = graph.ResolveGateway(gatewayId, WorkflowTaskOutcome.Rejected);

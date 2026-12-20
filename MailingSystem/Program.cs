@@ -1,15 +1,28 @@
 using MailingSystem.Core.Interfaces;
+using MailingSystem.Hubs;
 using MailingSystem.Infrastructure.Data;
 using MailingSystem.Infrastructure.Services;
+using MailingSystem.Infrastructure.Storage;
 using MailingSystem.Infrastructure.Workflows;
 using MailingSystem.MockServices;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddDbContext<AppDbContext>(options =>
+var attachmentOptions = builder.Configuration.GetSection("AttachmentStorage").Get<AttachmentStorageOptions>()
+    ?? new AttachmentStorageOptions();
+attachmentOptions.ResolveAndValidate(builder.Environment.ContentRootPath,
+    builder.Environment.WebRootPath ?? Path.Combine(builder.Environment.ContentRootPath, "wwwroot"));
+builder.Services.AddSingleton(attachmentOptions);
+builder.Services.AddSingleton<IFileStorage, LocalFileStorage>();
+builder.Services.AddScoped<IAttachmentService, AttachmentService>();
+builder.Services.Configure<FormOptions>(options =>
+    options.MultipartBodyLengthLimit = attachmentOptions.RequestSizeLimit);
+
+builder.Services.AddDbContextFactory<AppDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection"))
 );
 
@@ -27,35 +40,51 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
     options.RequestCultureProviders = [new CookieRequestCultureProvider()];
 });
 
+builder.Services.AddSignalR();
 // Services
 builder.Services.AddScoped<IUserService, UserService>();
+
+builder.Services.AddScoped<IRoleService, RoleService>();
 
 builder.Services.AddScoped<IOrganizationalUnitService, OrganizationalUnitService>();
 
 builder.Services.AddScoped<IMailService, MailService>();
 
 builder.Services.AddScoped<BpmnValidator>();
+
 builder.Services.AddScoped<BpmnParser>();
+
+builder.Services.AddScoped<WorkflowTaskAccess>();
+
 builder.Services.AddScoped<IWorkflowService, WorkflowService>();
+
 builder.Services.AddScoped<IWorkflowEngine, WorkflowEngine>();
+
 builder.Services.AddScoped<IWorkflowTaskService, WorkflowTaskService>();
+
 builder.Services.AddScoped<SidebarQuery>();
+
 if (builder.Environment.IsDevelopment())
 {
     builder.Services.AddHttpContextAccessor();
     builder.Services.AddScoped<ICurrentUser, DevelopmentCurrentUser>();
-    builder.Services.AddSingleton<
-        IAntiforgeryAdditionalDataProvider,
-        DevelopmentProfileAntiforgery
-    >();
+    builder.Services.AddSingleton<IAntiforgeryAdditionalDataProvider, DevelopmentProfileAntiforgery>();
 }
 
+builder.Services.AddScoped<INotificationService, NotificationService>();
+builder.Services.AddSingleton<INotificationPublisher, SignalRNotificationPublisher>();
+
 var app = builder.Build();
+if (OperatingSystem.IsWindows())
+    Directory.CreateDirectory(attachmentOptions.RootPath);
+else
+    Directory.CreateDirectory(attachmentOptions.RootPath,
+        UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
+    app.UseExceptionHandler(errorApp => errorApp.Run(context => Results.Problem().ExecuteAsync(context)));
     // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
@@ -83,9 +112,10 @@ app.UseRequestLocalization();
 app.UseAuthorization();
 
 app.MapStaticAssets();
-
 if (app.Environment.IsDevelopment())
 {
+    // Development resolves the active employee from the same profile cookie as MVC.
+    app.MapHub<NotificationHub>("/hubs/notifications").AllowAnonymous();
     app.MapPost("/development/profile", DevelopmentCurrentUser.SwitchAsync)
         .WithName("SwitchDevelopmentUser");
 }

@@ -18,6 +18,13 @@ public class WorkflowTask
     public Guid? AssignedUnitId { get; set; }
     public OrganizationalUnit? AssignedUnit { get; set; }
 
+    public Guid? AssignedRoleId { get; set; }
+    public Role? AssignedRole { get; set; }
+
+    public Guid? DelegatedToUserId { get; set; }
+    public User? DelegatedToUser { get; set; }
+    public ICollection<WorkflowTaskDelegation> Delegations { get; set; } = new List<WorkflowTaskDelegation>();
+
     public Guid? CompletedById { get; set; }
     public User? CompletedBy { get; set; }
 

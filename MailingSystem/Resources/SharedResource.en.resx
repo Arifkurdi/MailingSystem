@@ -534,6 +534,9 @@
   <data name="WorkflowNoPendingTasks" xml:space="preserve">
     <value>No pending tasks.</value>
   </data>
+  <data name="WorkflowNoMatchingTasks" xml:space="preserve">
+    <value>No tasks match this filter.</value>
+  </data>
   <data name="WorkflowNoCompletedTasks" xml:space="preserve">
     <value>No completed tasks.</value>
   </data>
@@ -728,5 +731,281 @@
   </data>
   <data name="MailNotificationPreview" xml:space="preserve">
     <value>Notification</value>
+  </data>
+  <data name="Notifications" xml:space="preserve">
+    <value>Notifications</value>
+  </data>
+  <data name="NoNotifications" xml:space="preserve">
+    <value>No notifications yet.</value>
+  </data>
+  <data name="NotificationUnread" xml:space="preserve">
+    <value>Unread</value>
+  </data>
+  <data name="MarkAllNotificationsRead" xml:space="preserve">
+    <value>Mark all as read</value>
+  </data>
+  <data name="OpenNotification" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="NotificationTaskAssigned" xml:space="preserve">
+    <value>Workflow task assigned</value>
+  </data>
+  <data name="NotificationLoadError" xml:space="preserve">
+    <value>Could not load notifications.</value>
+  </data>
+  <data name="NotificationUpdateError" xml:space="preserve">
+    <value>Could not update notifications.</value>
+  </data>
+  <data name="Attachments" xml:space="preserve">
+    <value>Attachments</value>
+  </data>
+  <data name="AttachmentBrowse" xml:space="preserve">
+    <value>Browse files</value>
+  </data>
+  <data name="AttachmentDownload" xml:space="preserve">
+    <value>Download</value>
+  </data>
+  <data name="AttachmentRemove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="AttachmentRetry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="AttachmentWaiting" xml:space="preserve">
+    <value>Waiting to upload</value>
+  </data>
+  <data name="AttachmentUploading" xml:space="preserve">
+    <value>Uploading…</value>
+  </data>
+  <data name="AttachmentProgress" xml:space="preserve">
+    <value>Uploading · {0}</value>
+  </data>
+  <data name="AttachmentUploaded" xml:space="preserve">
+    <value>Uploaded</value>
+  </data>
+  <data name="AttachmentKiB" xml:space="preserve">
+    <value>{0} KiB</value>
+  </data>
+  <data name="AttachmentRequestFailed" xml:space="preserve">
+    <value>The attachment operation failed. Try again.</value>
+  </data>
+  <data name="AttachmentInvalidName" xml:space="preserve">
+    <value>Enter a valid file name.</value>
+  </data>
+  <data name="AttachmentUnsupportedType" xml:space="preserve">
+    <value>This file type is unsupported.</value>
+  </data>
+  <data name="AttachmentInvalidContent" xml:space="preserve">
+    <value>The file contents do not match a supported format.</value>
+  </data>
+  <data name="AttachmentEmpty" xml:space="preserve">
+    <value>The file is empty.</value>
+  </data>
+  <data name="AttachmentFileLimit" xml:space="preserve">
+    <value>The file exceeds the upload size limit.</value>
+  </data>
+  <data name="AttachmentCountLimit" xml:space="preserve">
+    <value>This draft has reached its attachment count limit.</value>
+  </data>
+  <data name="AttachmentTotalLimit" xml:space="preserve">
+    <value>The combined size of the attachments exceeds the limit.</value>
+  </data>
+  <data name="AttachmentSingleFile" xml:space="preserve">
+    <value>Upload one file per request.</value>
+  </data>
+  <data name="AttachmentConflict" xml:space="preserve">
+    <value>The draft changed during this operation. Try again.</value>
+  </data>
+  <data name="AttachmentPreviewUnavailable" xml:space="preserve">
+    <value>Preview unavailable. Download the attachment to open it.</value>
+  </data>
+  <data name="AttachmentPdfPage" xml:space="preserve">
+    <value>Page {0} of {1}</value>
+  </data>
+  <data name="AttachmentPdfPrevious" xml:space="preserve">
+    <value>Previous page</value>
+  </data>
+  <data name="AttachmentPdfNext" xml:space="preserve">
+    <value>Next page</value>
+  </data>
+  <data name="AttachmentPreviewLoading" xml:space="preserve">
+    <value>Loading preview…</value>
+  </data>
+  <data name="AssignmentType" xml:space="preserve">
+    <value>Assignment type</value>
+  </data>
+  <data name="UserAssignment" xml:space="preserve">
+    <value>User</value>
+  </data>
+  <data name="DepartmentAssignment" xml:space="preserve">
+    <value>Department</value>
+  </data>
+  <data name="RoleAssignment" xml:space="preserve">
+    <value>Role</value>
+  </data>
+  <data name="AssignedDepartment" xml:space="preserve">
+    <value>Assigned department</value>
+  </data>
+  <data name="AssignedRole" xml:space="preserve">
+    <value>Assigned role</value>
+  </data>
+  <data name="AssignedUser" xml:space="preserve">
+    <value>Assigned employee</value>
+  </data>
+  <data name="AnyEligibleEmployee" xml:space="preserve">
+    <value>Any eligible employee</value>
+  </data>
+  <data name="SelectDepartmentFirst" xml:space="preserve">
+    <value>Select a department first</value>
+  </data>
+  <data name="SelectRoleFirst" xml:space="preserve">
+    <value>Select a role first</value>
+  </data>
+  <data name="NoAvailableRoles" xml:space="preserve">
+    <value>No available roles</value>
+  </data>
+  <data name="NoEligibleEmployees" xml:space="preserve">
+    <value>No eligible employees</value>
+  </data>
+  <data name="AssignmentUnavailable" xml:space="preserve">
+    <value>Assignment unavailable</value>
+  </data>
+  <data name="DepartmentManagerApproval" xml:space="preserve">
+    <value>Department manager approval</value>
+  </data>
+  <data name="InvalidAssignedDepartment" xml:space="preserve">
+    <value>The assigned department is unavailable.</value>
+  </data>
+  <data name="LoadDepartmentRolesFailed" xml:space="preserve">
+    <value>Couldn’t load department roles.</value>
+  </data>
+  <data name="LoadingDepartmentRoles" xml:space="preserve">
+    <value>Loading roles…</value>
+  </data>
+  <data name="WorkflowRequiredAuthority" xml:space="preserve">
+    <value>Required authority</value>
+  </data>
+  <data name="WorkflowYourAccess" xml:space="preserve">
+    <value>Your access</value>
+  </data>
+  <data name="WorkflowDecisionAuthority" xml:space="preserve">
+    <value>Decision authority</value>
+  </data>
+  <data name="WorkflowReadOnlyAssistance" xml:space="preserve">
+    <value>Read-only assistance</value>
+  </data>
+  <data name="WorkflowEventTaskDelegated" xml:space="preserve">
+    <value>Task delegated</value>
+  </data>
+  <data name="WorkflowEventTaskDelegationRevoked" xml:space="preserve">
+    <value>Task delegation revoked</value>
+  </data>
+  <data name="NotificationTaskDelegated" xml:space="preserve">
+    <value>Task delegated to you</value>
+  </data>
+  <data name="NotificationDelegationRevoked" xml:space="preserve">
+    <value>Task delegation revoked</value>
+  </data>
+  <data name="NotificationDelegatedTaskCompleted" xml:space="preserve">
+    <value>Delegated task completed</value>
+  </data>
+  <data name="DelegateTask" xml:space="preserve">
+    <value>Delegate task</value>
+  </data>
+  <data name="DelegatedTo" xml:space="preserve">
+    <value>Delegated to</value>
+  </data>
+  <data name="DelegatedBy" xml:space="preserve">
+    <value>Delegated by</value>
+  </data>
+  <data name="DelegationReason" xml:space="preserve">
+    <value>Delegation reason</value>
+  </data>
+  <data name="DelegationReasonOptional" xml:space="preserve">
+    <value>Delegation reason (optional)</value>
+  </data>
+  <data name="ConfirmDelegation" xml:space="preserve">
+    <value>Confirm delegation</value>
+  </data>
+  <data name="RevokeDelegation" xml:space="preserve">
+    <value>Revoke delegation</value>
+  </data>
+  <data name="DelegatedToMe" xml:space="preserve">
+    <value>Delegated to me</value>
+  </data>
+  <data name="DelegatedByMe" xml:space="preserve">
+    <value>Delegated by me</value>
+  </data>
+  <data name="DelegationHistory" xml:space="preserve">
+    <value>Delegation history</value>
+  </data>
+  <data name="OriginalAssignee" xml:space="preserve">
+    <value>Original assignee</value>
+  </data>
+  <data name="EffectiveAssignee" xml:space="preserve">
+    <value>Current assignee</value>
+  </data>
+  <data name="AssistanceTasks" xml:space="preserve">
+    <value>Assistance tasks</value>
+  </data>
+  <data name="SearchEmployee" xml:space="preserve">
+    <value>Search by name or email</value>
+  </data>
+  <data name="NoEligibleDelegates" xml:space="preserve">
+    <value>No eligible employees</value>
+  </data>
+  <data name="DelegationCompleted" xml:space="preserve">
+    <value>Delegated task completed</value>
+  </data>
+  <data name="AllVisibleTasks" xml:space="preserve">
+    <value>All visible tasks</value>
+  </data>
+  <data name="ActionableTasks" xml:space="preserve">
+    <value>Actionable tasks</value>
+  </data>
+  <data name="WorkflowTaskFilters" xml:space="preserve">
+    <value>Task filters</value>
+  </data>
+  <data name="WorkflowActionRequired" xml:space="preserve">
+    <value>Action required</value>
+  </data>
+  <data name="WorkflowReadOnly" xml:space="preserve">
+    <value>Read-only</value>
+  </data>
+  <data name="LoadingDelegationCandidates" xml:space="preserve">
+    <value>Loading eligible employees…</value>
+  </data>
+  <data name="DelegationSearchFailed" xml:space="preserve">
+    <value>Couldn’t load eligible employees.</value>
+  </data>
+  <data name="RetryEmployeeSearch" xml:space="preserve">
+    <value>Retry employee search</value>
+  </data>
+  <data name="DelegationValidationFailed" xml:space="preserve">
+    <value>Couldn’t delegate this task. Choose an eligible employee and try again.</value>
+  </data>
+  <data name="RevocationFailed" xml:space="preserve">
+    <value>Couldn’t revoke this delegation.</value>
+  </data>
+  <data name="RefreshTask" xml:space="preserve">
+    <value>Refresh task</value>
+  </data>
+  <data name="DelegationTransfersAuthority" xml:space="preserve">
+    <value>Only the selected employee will be able to decide this task while the delegation is active.</value>
+  </data>
+  <data name="RevokeDelegationConfirmation" xml:space="preserve">
+    <value>Revoke this delegation and restore decision authority to the original assignment?</value>
+  </data>
+  <data name="ActingOnDelegatedAuthority" xml:space="preserve">
+    <value>Acting on delegated authority</value>
+  </data>
+  <data name="NotificationTaskDelegatedBy" xml:space="preserve">
+    <value>{0} delegated this task to you.</value>
+  </data>
+  <data name="NotificationDelegationRevokedBy" xml:space="preserve">
+    <value>{0} revoked the delegation.</value>
+  </data>
+  <data name="NotificationDelegatedTaskCompletedBy" xml:space="preserve">
+    <value>{0} completed the delegated task.</value>
   </data>
 </root>

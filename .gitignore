@@ -9,4 +9,7 @@ mailing.db
 mailing.db-wal
 mailing.db-shm
 mailing.db-journal
-docs/
+docs/*
+**/App_Data/Attachments/
+
+/MailingSystem/wwwroot/vendor/pdfjs/

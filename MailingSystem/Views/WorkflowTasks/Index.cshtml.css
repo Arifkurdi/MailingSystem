@@ -1,0 +1,112 @@
+.task-list {
+  border-color: #e2e8f0;
+  border-radius: 12px;
+}
+
+.task-list-header {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: 1rem;
+  border-block-end: 1px solid #dfe6ee;
+}
+
+.task-list-header h1 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.task-list-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border-radius: 50%;
+  background: #dbeafe;
+  color: #1d4ed8;
+  font-size: 1.125rem;
+}
+
+.task-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .375rem;
+  padding: .625rem 1rem;
+  border-block-end: 1px solid #dfe6ee;
+  background: var(--bs-tertiary-bg);
+}
+
+/* Anchor tag helpers do not receive the view's CSS scope attribute. */
+.task-filters ::deep .task-filter {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.5rem;
+  padding: .375rem .75rem;
+  border-radius: .5rem;
+  color: #334155;
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.task-filters ::deep .task-filter:hover {
+  background: #e8edf5;
+  color: #102a43;
+}
+
+.task-filters ::deep .task-filter[aria-current="page"] {
+  background: #d3e3fd;
+  color: #102a43;
+}
+
+.task-filters ::deep .task-filter:focus-visible,
+.task-list ::deep .task-subject:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.mail-table .task-list-empty {
+  display: grid;
+  justify-items: center;
+  gap: .75rem;
+  padding: 2.5rem 1rem;
+}
+
+.task-list-empty .task-list-icon {
+  inline-size: 3rem;
+  block-size: 3rem;
+  background: #f1f5f9;
+  color: #536278;
+}
+
+.task-list .table thead th {
+  --bs-table-color: #536278;
+  --bs-table-bg: #f8fafc;
+  padding-block: .5rem;
+  border-block-end-color: #dfe6ee;
+  font-size: .8rem;
+  font-weight: 650;
+}
+
+.task-list tr > :last-child {
+  text-align: end;
+}
+
+.task-list ::deep .task-subject {
+  color: #0f172a;
+  text-decoration: none;
+}
+
+.task-list ::deep .task-subject:hover {
+  color: #1d4ed8;
+  text-decoration: underline;
+}
+
+.task-list time {
+  color: #536278;
+  white-space: nowrap;
+}

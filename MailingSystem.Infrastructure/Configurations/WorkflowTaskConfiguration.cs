@@ -34,6 +34,18 @@ public class WorkflowTaskConfiguration : IEntityTypeConfiguration<WorkflowTask>
             .OnDelete(DeleteBehavior.Restrict);
 
         builder
+            .HasOne(x => x.AssignedRole)
+            .WithMany()
+            .HasForeignKey(x => x.AssignedRoleId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder
+            .HasOne(x => x.DelegatedToUser)
+            .WithMany()
+            .HasForeignKey(x => x.DelegatedToUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder
             .HasOne(x => x.CompletedBy)
             .WithMany()
             .HasForeignKey(x => x.CompletedById)
@@ -41,6 +53,8 @@ public class WorkflowTaskConfiguration : IEntityTypeConfiguration<WorkflowTask>
 
         builder.HasIndex(x => new { x.AssignedUserId, x.Status });
         builder.HasIndex(x => new { x.AssignedUnitId, x.Status });
+        builder.HasIndex(x => new { x.AssignedUnitId, x.AssignedRoleId, x.Status });
+        builder.HasIndex(x => new { x.DelegatedToUserId, x.Status });
         builder.HasIndex(x => new { x.WorkflowInstanceId, x.BpmnElementId }).IsUnique();
 
         builder
@@ -52,9 +66,11 @@ public class WorkflowTaskConfiguration : IEntityTypeConfiguration<WorkflowTask>
             table.HasCheckConstraint(
                 "CK_WorkflowTask_Assignment",
                 """
-                ("AssignedUserId" IS NOT NULL AND "AssignedUnitId" IS NULL)
+                ("AssignedUserId" IS NOT NULL AND "AssignedUnitId" IS NULL AND "AssignedRoleId" IS NULL)
                 OR
-                ("AssignedUserId" IS NULL AND "AssignedUnitId" IS NOT NULL)
+                ("AssignedUserId" IS NULL AND "AssignedUnitId" IS NOT NULL AND "AssignedRoleId" IS NULL)
+                OR
+                ("AssignedUnitId" IS NOT NULL AND "AssignedRoleId" IS NOT NULL)
                 """
             )
         );

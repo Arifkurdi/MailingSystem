@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <None Update="Fixtures/resignation-workflow.bpmn" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fixtures/resignation-role-workflow.bpmn" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

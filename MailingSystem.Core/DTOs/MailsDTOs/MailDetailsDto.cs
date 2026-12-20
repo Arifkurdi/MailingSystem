@@ -15,6 +15,7 @@ public record MailDetailsDto(
     IReadOnlyList<MailRecipientDto> Recipients
 )
 {
+    public IReadOnlyList<AttachmentDto> Attachments { get; init; } = [];
     public Guid? SelectedWorkflowVersionId { get; init; }
     public WorkflowSummaryDto? Workflow { get; init; }
     public bool IsRead { get; init; } = true;

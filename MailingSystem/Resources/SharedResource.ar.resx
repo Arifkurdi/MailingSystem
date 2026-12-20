@@ -573,6 +573,9 @@
   <data name="WorkflowNoPendingTasks" xml:space="preserve">
     <value>لا توجد مهام معلّقة.</value>
   </data>
+  <data name="WorkflowNoMatchingTasks" xml:space="preserve">
+    <value>لا توجد مهام تطابق عامل التصفية.</value>
+  </data>
   <data name="WorkflowNoCompletedTasks" xml:space="preserve">
     <value>لا توجد مهام مكتملة.</value>
   </data>
@@ -766,4 +769,280 @@
     <value>إشعار</value>
   </data>
  
+  <data name="Notifications" xml:space="preserve">
+    <value>الإشعارات</value>
+  </data>
+  <data name="NoNotifications" xml:space="preserve">
+    <value>لا توجد إشعارات بعد.</value>
+  </data>
+  <data name="NotificationUnread" xml:space="preserve">
+    <value>غير مقروء</value>
+  </data>
+  <data name="MarkAllNotificationsRead" xml:space="preserve">
+    <value>تعيين الكل كمقروء</value>
+  </data>
+  <data name="OpenNotification" xml:space="preserve">
+    <value>فتح</value>
+  </data>
+  <data name="NotificationTaskAssigned" xml:space="preserve">
+    <value>تم تعيين مهمة في سير العمل</value>
+  </data>
+  <data name="NotificationLoadError" xml:space="preserve">
+    <value>تعذّر تحميل الإشعارات.</value>
+  </data>
+  <data name="NotificationUpdateError" xml:space="preserve">
+    <value>تعذّر تحديث الإشعارات.</value>
+  </data>
+  <data name="Attachments" xml:space="preserve">
+    <value>المرفقات</value>
+  </data>
+  <data name="AttachmentBrowse" xml:space="preserve">
+    <value>تصفح الملفات</value>
+  </data>
+  <data name="AttachmentDownload" xml:space="preserve">
+    <value>تنزيل</value>
+  </data>
+  <data name="AttachmentRemove" xml:space="preserve">
+    <value>إزالة</value>
+  </data>
+  <data name="AttachmentRetry" xml:space="preserve">
+    <value>إعادة المحاولة</value>
+  </data>
+  <data name="AttachmentWaiting" xml:space="preserve">
+    <value>في انتظار الرفع</value>
+  </data>
+  <data name="AttachmentUploading" xml:space="preserve">
+    <value>جارٍ الرفع…</value>
+  </data>
+  <data name="AttachmentProgress" xml:space="preserve">
+    <value>جارٍ الرفع · {0}</value>
+  </data>
+  <data name="AttachmentUploaded" xml:space="preserve">
+    <value>تم الرفع</value>
+  </data>
+  <data name="AttachmentKiB" xml:space="preserve">
+    <value>{0} كيلوبايت</value>
+  </data>
+  <data name="AttachmentRequestFailed" xml:space="preserve">
+    <value>تعذرت معالجة المرفق. حاول مرة أخرى.</value>
+  </data>
+  <data name="AttachmentInvalidName" xml:space="preserve">
+    <value>أدخل اسم ملف صالحًا.</value>
+  </data>
+  <data name="AttachmentUnsupportedType" xml:space="preserve">
+    <value>نوع الملف غير مدعوم.</value>
+  </data>
+  <data name="AttachmentInvalidContent" xml:space="preserve">
+    <value>محتوى الملف لا يطابق تنسيقًا مدعومًا.</value>
+  </data>
+  <data name="AttachmentEmpty" xml:space="preserve">
+    <value>الملف فارغ.</value>
+  </data>
+  <data name="AttachmentFileLimit" xml:space="preserve">
+    <value>يتجاوز الملف الحد الأقصى لحجم الرفع.</value>
+  </data>
+  <data name="AttachmentCountLimit" xml:space="preserve">
+    <value>بلغت المسودة الحد الأقصى لعدد المرفقات.</value>
+  </data>
+  <data name="AttachmentTotalLimit" xml:space="preserve">
+    <value>يتجاوز الحجم الإجمالي للمرفقات الحد المسموح به.</value>
+  </data>
+  <data name="AttachmentSingleFile" xml:space="preserve">
+    <value>ارفع ملفًا واحدًا في كل طلب.</value>
+  </data>
+  <data name="AttachmentConflict" xml:space="preserve">
+    <value>تغيرت المسودة أثناء العملية. حاول مرة أخرى.</value>
+  </data>
+  <data name="AttachmentPreviewUnavailable" xml:space="preserve">
+    <value>المعاينة غير متاحة. نزّل المرفق لفتحه.</value>
+  </data>
+  <data name="AttachmentPdfPage" xml:space="preserve">
+    <value>الصفحة {0} من {1}</value>
+  </data>
+  <data name="AttachmentPdfPrevious" xml:space="preserve">
+    <value>الصفحة السابقة</value>
+  </data>
+  <data name="AttachmentPdfNext" xml:space="preserve">
+    <value>الصفحة التالية</value>
+  </data>
+  <data name="AttachmentPreviewLoading" xml:space="preserve">
+    <value>جارٍ تحميل المعاينة…</value>
+  </data>
+  <data name="AssignmentType" xml:space="preserve">
+    <value>نوع الإسناد</value>
+  </data>
+  <data name="UserAssignment" xml:space="preserve">
+    <value>مستخدم</value>
+  </data>
+  <data name="DepartmentAssignment" xml:space="preserve">
+    <value>إدارة</value>
+  </data>
+  <data name="RoleAssignment" xml:space="preserve">
+    <value>الدور الوظيفي</value>
+  </data>
+  <data name="AssignedDepartment" xml:space="preserve">
+    <value>الإدارة المسند إليها</value>
+  </data>
+  <data name="AssignedRole" xml:space="preserve">
+    <value>الدور الوظيفي المسند إليه</value>
+  </data>
+  <data name="AssignedUser" xml:space="preserve">
+    <value>الموظف المسند إليه</value>
+  </data>
+  <data name="AnyEligibleEmployee" xml:space="preserve">
+    <value>أي موظف مؤهل</value>
+  </data>
+  <data name="SelectDepartmentFirst" xml:space="preserve">
+    <value>اختر الإدارة أولاً</value>
+  </data>
+  <data name="SelectRoleFirst" xml:space="preserve">
+    <value>اختر الدور الوظيفي أولاً</value>
+  </data>
+  <data name="NoAvailableRoles" xml:space="preserve">
+    <value>لا توجد أدوار وظيفية متاحة</value>
+  </data>
+  <data name="NoEligibleEmployees" xml:space="preserve">
+    <value>لا يوجد موظفون مؤهلون</value>
+  </data>
+  <data name="AssignmentUnavailable" xml:space="preserve">
+    <value>الإسناد غير متاح</value>
+  </data>
+  <data name="DepartmentManagerApproval" xml:space="preserve">
+    <value>اعتماد مدير الإدارة</value>
+  </data>
+  <data name="InvalidAssignedDepartment" xml:space="preserve">
+    <value>الإدارة المسند إليها غير متاحة.</value>
+  </data>
+  <data name="LoadDepartmentRolesFailed" xml:space="preserve">
+    <value>تعذر تحميل الأدوار الوظيفية للإدارة.</value>
+  </data>
+  <data name="LoadingDepartmentRoles" xml:space="preserve">
+    <value>جارٍ تحميل الأدوار الوظيفية…</value>
+  </data>
+  <data name="WorkflowRequiredAuthority" xml:space="preserve">
+    <value>الصلاحية المطلوبة</value>
+  </data>
+  <data name="WorkflowYourAccess" xml:space="preserve">
+    <value>صلاحيتك</value>
+  </data>
+  <data name="WorkflowDecisionAuthority" xml:space="preserve">
+    <value>صلاحية اتخاذ القرار</value>
+  </data>
+  <data name="WorkflowReadOnlyAssistance" xml:space="preserve">
+    <value>مساعدة للقراءة فقط</value>
+  </data>
+  <data name="WorkflowEventTaskDelegated" xml:space="preserve">
+    <value>تم تفويض المهمة</value>
+  </data>
+  <data name="WorkflowEventTaskDelegationRevoked" xml:space="preserve">
+    <value>تم إلغاء تفويض المهمة</value>
+  </data>
+  <data name="NotificationTaskDelegated" xml:space="preserve">
+    <value>تم تفويض المهمة إليك</value>
+  </data>
+  <data name="NotificationDelegationRevoked" xml:space="preserve">
+    <value>تم إلغاء تفويض المهمة</value>
+  </data>
+  <data name="NotificationDelegatedTaskCompleted" xml:space="preserve">
+    <value>تم إكمال المهمة المفوضة</value>
+  </data>
+  <data name="DelegateTask" xml:space="preserve">
+    <value>تفويض المهمة</value>
+  </data>
+  <data name="DelegatedTo" xml:space="preserve">
+    <value>المفوض إليه</value>
+  </data>
+  <data name="DelegatedBy" xml:space="preserve">
+    <value>المفوض من</value>
+  </data>
+  <data name="DelegationReason" xml:space="preserve">
+    <value>سبب التفويض</value>
+  </data>
+  <data name="DelegationReasonOptional" xml:space="preserve">
+    <value>سبب التفويض (اختياري)</value>
+  </data>
+  <data name="ConfirmDelegation" xml:space="preserve">
+    <value>تأكيد التفويض</value>
+  </data>
+  <data name="RevokeDelegation" xml:space="preserve">
+    <value>إلغاء التفويض</value>
+  </data>
+  <data name="DelegatedToMe" xml:space="preserve">
+    <value>المهام المفوضة إليّ</value>
+  </data>
+  <data name="DelegatedByMe" xml:space="preserve">
+    <value>المهام التي فوضتها</value>
+  </data>
+  <data name="DelegationHistory" xml:space="preserve">
+    <value>سجل التفويضات</value>
+  </data>
+  <data name="OriginalAssignee" xml:space="preserve">
+    <value>المسند إليه الأصلي</value>
+  </data>
+  <data name="EffectiveAssignee" xml:space="preserve">
+    <value>المسند إليه الحالي</value>
+  </data>
+  <data name="AssistanceTasks" xml:space="preserve">
+    <value>مهام المساعدة</value>
+  </data>
+  <data name="SearchEmployee" xml:space="preserve">
+    <value>البحث بالاسم أو البريد الإلكتروني</value>
+  </data>
+  <data name="NoEligibleDelegates" xml:space="preserve">
+    <value>لا يوجد موظفون مؤهلون للتفويض</value>
+  </data>
+  <data name="DelegationCompleted" xml:space="preserve">
+    <value>تم إكمال المهمة المفوضة</value>
+  </data>
+  <data name="AllVisibleTasks" xml:space="preserve">
+    <value>جميع المهام المتاحة</value>
+  </data>
+  <data name="ActionableTasks" xml:space="preserve">
+    <value>المهام التي تتطلب إجراءً</value>
+  </data>
+  <data name="WorkflowTaskFilters" xml:space="preserve">
+    <value>عوامل تصفية المهام</value>
+  </data>
+  <data name="WorkflowActionRequired" xml:space="preserve">
+    <value>يتطلب إجراءً</value>
+  </data>
+  <data name="WorkflowReadOnly" xml:space="preserve">
+    <value>للقراءة فقط</value>
+  </data>
+  <data name="LoadingDelegationCandidates" xml:space="preserve">
+    <value>جارٍ تحميل الموظفين المؤهلين…</value>
+  </data>
+  <data name="DelegationSearchFailed" xml:space="preserve">
+    <value>تعذر تحميل الموظفين المؤهلين للتفويض.</value>
+  </data>
+  <data name="RetryEmployeeSearch" xml:space="preserve">
+    <value>إعادة البحث عن الموظفين</value>
+  </data>
+  <data name="DelegationValidationFailed" xml:space="preserve">
+    <value>تعذر تفويض المهمة. اختر موظفًا مؤهلًا وحاول مرة أخرى.</value>
+  </data>
+  <data name="RevocationFailed" xml:space="preserve">
+    <value>تعذر إلغاء التفويض.</value>
+  </data>
+  <data name="RefreshTask" xml:space="preserve">
+    <value>تحديث المهمة</value>
+  </data>
+  <data name="DelegationTransfersAuthority" xml:space="preserve">
+    <value>سيملك الموظف المحدد وحده صلاحية اتخاذ القرار بشأن هذه المهمة أثناء سريان التفويض.</value>
+  </data>
+  <data name="RevokeDelegationConfirmation" xml:space="preserve">
+    <value>هل تريد إلغاء التفويض وإعادة صلاحية اتخاذ القرار إلى المسند إليه الأصلي؟</value>
+  </data>
+  <data name="ActingOnDelegatedAuthority" xml:space="preserve">
+    <value>بموجب التفويض</value>
+  </data>
+  <data name="NotificationTaskDelegatedBy" xml:space="preserve">
+    <value>قام {0} بتفويض هذه المهمة إليك.</value>
+  </data>
+  <data name="NotificationDelegationRevokedBy" xml:space="preserve">
+    <value>ألغى {0} التفويض.</value>
+  </data>
+  <data name="NotificationDelegatedTaskCompletedBy" xml:space="preserve">
+    <value>أكمل {0} المهمة المفوضة.</value>
+  </data>
 </root>

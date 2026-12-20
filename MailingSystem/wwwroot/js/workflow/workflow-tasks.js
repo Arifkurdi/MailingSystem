@@ -1,53 +1,56 @@
+import { postTaskCommand } from "./workflow-api.js";
+import { bindDelegationDialogs } from "./workflow-delegation.js";
+
 const task = document.getElementById("workflow-task");
 
 if (task) {
-  const actions = task.querySelectorAll("[data-outcome]");
+  const actions = task.querySelectorAll("[data-task-command]");
   const status = task.querySelector("#task-action-status");
   const comment = task.querySelector("#task-comment");
   const token = task.querySelector('input[name="__RequestVerificationToken"]').value;
-  let submitting = false;
+  const reload = task.querySelector("[data-task-reload]");
+  let state = { busy: false, reloadRequired: false };
 
-  function showStatus(message) {
+  function update(busy, reloadRequired) {
+    state = { busy, reloadRequired };
+    for (const button of actions) button.disabled = busy || reloadRequired;
+    if (comment) comment.disabled = busy || reloadRequired;
+    task.dispatchEvent(new Event("task-command-state"));
+  }
+
+  function showStatus(message, reloadRequired = false) {
     status.textContent = message;
     status.hidden = !message;
+    reload.hidden = !reloadRequired;
   }
 
-  function setSubmitting(value) {
-    submitting = value;
-    for (const button of actions) button.disabled = value;
-    comment.disabled = value;
-  }
-
-  async function completeTask(outcome) {
-    if (submitting || !window.confirm(task.dataset.confirm)) return;
-    setSubmitting(true);
+  async function submit(url, values, onSuccess, onError, fallback) {
+    if (state.busy || state.reloadRequired) return;
     showStatus("");
+    update(true, false);
 
     try {
-      const response = await fetch(task.dataset.completeUrl, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          RequestVerificationToken: token,
-        },
-        body: JSON.stringify({ outcome, comment: comment.value, version: task.dataset.version }),
-      });
-
-      if (response.ok) {
-        window.location.assign(task.dataset.pendingUrl);
-      } else if (response.status === 400) {
-        const problem = await response.json().catch(() => null);
-        showStatus(problem?.detail || task.dataset.failure);
-        setSubmitting(false);
-      } else {
-        showStatus(task.dataset.refresh);
-      }
-    } catch {
-      showStatus(task.dataset.refresh);
+      await postTaskCommand(url, { ...values, version: task.dataset.version }, token);
+      onSuccess();
+    } catch (error) {
+      // A lost response or a server failure may follow a successful commit.
+      const reloadRequired = error.status !== 400;
+      const message = reloadRequired ? task.dataset.refresh : fallback(error);
+      onError(message, reloadRequired);
+      if (reloadRequired) showStatus(message, true);
+      update(false, reloadRequired);
     }
   }
 
-  for (const button of actions) {
-    button.addEventListener("click", () => completeTask(Number(button.dataset.outcome)));
+  reload.addEventListener("click", () => window.location.reload());
+  for (const button of task.querySelectorAll("[data-outcome]")) {
+    button.addEventListener("click", () => {
+      if (state.busy || state.reloadRequired || !window.confirm(task.dataset.confirm)) return;
+      void submit(task.dataset.completeUrl, { outcome: Number(button.dataset.outcome), comment: comment.value },
+        () => window.location.assign(task.dataset.pendingUrl), showStatus,
+        error => error.message || task.dataset.failure);
+    });
   }
+
+  bindDelegationDialogs(task, submit, () => state);
 }

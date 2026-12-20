@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace MailingSystem.Controllers;
 
 [ApiController]
+[DevelopmentWorkflow]
 [Route("api/users")]
 public class UsersController : ControllerBase
 {
@@ -15,10 +16,9 @@ public class UsersController : ControllerBase
     }
 
     [HttpGet("search")]
-    public async Task<IActionResult> Search([FromQuery] string? q)
+    public async Task<IActionResult> Search(
+        [FromQuery] string? q, [FromQuery] Guid? departmentId = null, [FromQuery] Guid? roleId = null)
     {
-        var users = await _userService.SearchAsync(q);
-        Console.WriteLine(users);
-        return Ok(users);
+        return Ok(await _userService.SearchAsync(q, departmentId, roleId));
     }
 }

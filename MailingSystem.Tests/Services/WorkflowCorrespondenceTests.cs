@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using MailingSystem.Core.Constants;
 using MailingSystem.Core.DTOs;
 using MailingSystem.Core.Entities;
 using MailingSystem.Core.Enums;
@@ -41,6 +42,9 @@ public partial class WorkflowCorrespondenceTests : IAsyncLifetime
             Employee(_sender, senderUnit.Id), Employee(_hr, HrUnit), Employee(_otherHr, HrUnit),
             Employee(_inactiveHr, HrUnit, active: false), Employee(_it, ItUnit),
             Employee(_finance, FinanceUnit), Employee(_unrelated, senderUnit.Id));
+        var manager = new Role { Name = "Manager", Code = RoleCodes.Manager };
+        db.UserRoles.AddRange(new[] { _hr, _otherHr, _it, _finance }
+            .Select(id => new UserRole { UserId = id, Role = manager }));
         var version = NewVersion("Resignation");
         version.Id = _version;
         db.WorkflowVersions.Add(version);

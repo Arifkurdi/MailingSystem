@@ -10,6 +10,7 @@
 
 <form id="@(idPrefix)Form" class="compose-form" method="post"
       asp-controller="Mail" asp-action="Send"
+      data-attachment-mails-url="@Url.Content("~/api/mails")"
       data-drafts-url="@Url.Action("CreateDraft", "Mail")"
       data-compose-url="@Url.Action("Compose", "Home", new { id = "" })"
       data-compose-draft-url="@Url.Action("ComposeDraft", "Home", new { id = "" })"
@@ -98,6 +99,13 @@
     </div>
 
     @await Html.PartialAsync("~/Views/Shared/ComposeEditor/_ComposeEditor.cshtml", Model.Draft?.Body ?? "")
+
+    <environment include="Development">
+        @{
+            var attachmentData = new ViewDataDictionary(ViewData) { ["AttachmentEditable"] = true };
+        }
+        @await Html.PartialAsync("_Attachments", Model.Draft?.Attachments ?? [], attachmentData)
+    </environment>
 
     <div class="compose-error alert alert-danger mx-3 my-2" role="alert" hidden></div>
 

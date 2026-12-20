@@ -1,0 +1,286 @@
+.app-notifications {
+  --notification-ink: #182637;
+  --notification-muted: #53647a;
+  --notification-accent: #194a86;
+  --notification-line: #e1e8f0;
+  --notification-hover: #edf4ff;
+  --notification-focus: #3b73b7;
+  --notification-trigger-size: 2.625rem;
+}
+
+.notification-trigger {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: var(--notification-trigger-size);
+  block-size: var(--notification-trigger-size);
+  padding: 0;
+  border: 1px solid #d7e2ef;
+  border-radius: .75rem;
+  background: #f4f8fd;
+  color: var(--notification-accent);
+  font-size: 1.125rem;
+  line-height: 1;
+}
+
+.notification-trigger:hover,
+.notification-trigger[aria-expanded="true"] {
+  background: #e2edfc;
+  border-color: #bcd0e9;
+}
+
+.notification-badge {
+  position: absolute;
+  inset-block-start: -.3rem;
+  inset-inline-end: -.24rem;
+  display: grid;
+  place-items: center;
+  min-inline-size: 1.3rem;
+  block-size: 1.3rem;
+  padding-inline: .25rem;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: var(--notification-accent);
+  color: #fff;
+  direction: ltr;
+  font-size: .625rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.notification-panel {
+  --bs-dropdown-spacer: .625rem;
+  inline-size: min(24rem, calc(100vw - 1.5rem));
+  padding: 0;
+  border: 1px solid #d9e3ef;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: #fff;
+  color: var(--notification-ink);
+  box-shadow: 0 4px 10px #102a4310, 0 18px 42px #102a4326;
+}
+
+.notification-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .375rem .75rem;
+  padding: .78rem 1rem;
+  border-block-end: 1px solid var(--notification-line);
+}
+
+.notification-header h2 {
+  margin: 0;
+  color: var(--notification-ink);
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.notification-mark-all,
+.notification-pages button {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  min-block-size: 2rem;
+  padding: .25rem .5rem;
+  border: 0;
+  border-radius: .45rem;
+  background: transparent;
+  color: var(--notification-accent);
+  font-size: .8125rem;
+  font-weight: 600;
+  text-align: start;
+}
+
+.notification-mark-all i {
+  font-size: 1.0625rem;
+  line-height: 1;
+}
+
+.notification-mark-all:disabled {
+  color: var(--notification-muted);
+  opacity: .7;
+}
+
+.notification-mark-all:hover:not(:disabled),
+.notification-pages button:hover {
+  background: var(--notification-hover);
+}
+
+.notification-status {
+  margin: 0;
+  padding: 1.5rem 1rem;
+  color: var(--notification-muted);
+  font-size: .875rem;
+  text-align: center;
+}
+
+.notification-status:empty,
+.notification-list:empty,
+.notification-pages:not(:has(button:not([hidden]))) {
+  display: none;
+}
+
+.notification-list {
+  max-block-size: min(25rem, 56dvh);
+  margin: 0;
+  padding: .35rem .45rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.notification-list ::deep .notification-row {
+  display: flex;
+  align-items: center;
+  gap: .125rem;
+  min-inline-size: 0;
+  border-radius: .65rem;
+}
+
+.notification-list ::deep .notification-row + .notification-row {
+  margin-block-start: .2rem;
+}
+
+.notification-list ::deep .notification-row[data-unread] {
+  background: #f0f6ff;
+  box-shadow: inset 0 0 0 1px #e4edf9;
+}
+
+.notification-list ::deep .notification-content {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: .625rem;
+  min-inline-size: 0;
+  padding: .625rem .65rem;
+  border-radius: inherit;
+  color: var(--notification-ink);
+  text-decoration: none;
+}
+
+.notification-list ::deep a.notification-content:hover {
+  background: var(--notification-hover);
+}
+
+.notification-list ::deep .notification-icon {
+  display: grid;
+  flex: 0 0 2.125rem;
+  place-items: center;
+  block-size: 2.125rem;
+  border-radius: .625rem;
+  background: #e6effc;
+  color: var(--notification-accent);
+  font-size: .95rem;
+}
+
+.notification-list ::deep .notification-icon[data-tone="success"] {
+  background: #e4f3ec;
+  color: #236546;
+}
+
+.notification-list ::deep .notification-icon[data-tone="warning"] {
+  background: #faefd9;
+  color: #805517;
+}
+
+.notification-list ::deep .notification-copy {
+  display: grid;
+  gap: .2rem;
+  min-inline-size: 0;
+}
+
+.notification-list ::deep .notification-subject {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: .875rem;
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: match-parent;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.notification-list ::deep .notification-row[data-unread] .notification-subject {
+  font-weight: 700;
+}
+
+.notification-list ::deep .notification-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .125rem .55rem;
+  color: var(--notification-muted);
+  font-size: .75rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.notification-list ::deep .notification-meta > span {
+  font-weight: 600;
+}
+
+.notification-list ::deep .notification-mark-read {
+  display: grid;
+  flex: 0 0 2rem;
+  place-items: center;
+  block-size: 2rem;
+  margin-inline-end: .45rem;
+  padding: 0;
+  border: 1px solid #cdddf2;
+  border-radius: .5rem;
+  background: #fff;
+  color: var(--notification-accent);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.notification-list ::deep .notification-mark-read:hover {
+  background: #e2edfc;
+}
+
+.notification-pages {
+  display: flex;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .4rem .65rem;
+  border-block-start: 1px solid var(--notification-line);
+}
+
+.notification-pages [data-next] {
+  margin-inline-start: auto;
+}
+
+.notification-pages:dir(rtl) i {
+  transform: scaleX(-1);
+}
+
+.notification-trigger:focus-visible,
+.notification-mark-all:focus-visible,
+.notification-pages button:focus-visible,
+.notification-list ::deep :is(a, button):focus-visible {
+  outline: 2px solid var(--notification-focus);
+  outline-offset: 2px;
+}
+
+.notification-list ::deep a:focus-visible {
+  outline-offset: -2px;
+}
+
+.app-notifications [hidden] {
+  display: none !important;
+}
+
+@media (max-width: 767px) {
+  .app-notifications {
+    position: static;
+  }
+
+  .app-notifications .notification-panel {
+    inset-inline: .75rem;
+    inset-block-start: calc(.5rem + var(--notification-trigger-size));
+    inline-size: auto;
+  }
+}

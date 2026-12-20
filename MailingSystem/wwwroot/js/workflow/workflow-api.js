@@ -1,9 +1,9 @@
 import { label } from "./properties/utils/propertyHelpers.js";
 
-async function request(url, method = "GET", body, signal) {
+async function request(url, method = "GET", body, signal, token) {
   const headers = { Accept: "application/json" };
   if (method !== "GET") {
-    const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+    token ??= document.querySelector('input[name="__RequestVerificationToken"]')?.value;
     if (!token) throw new Error(label("Missing antiforgery token.", "رمز التحقق مفقود."));
     headers.RequestVerificationToken = token;
   }
@@ -36,11 +36,32 @@ export const publishWorkflow = (url, version) => request(url, "POST", { version 
 export const createVersion = (url) => request(url, "POST");
 export const setActive = (url, isActive) => request(url, "PATCH", isActive);
 export const getOrganizationalUnits = (url) => request(url);
-export const getAssignee = (url, id, signal) =>
-  request(url.replace("00000000-0000-0000-0000-000000000000", encodeURIComponent(id)), "GET", undefined, signal);
+export const postTaskCommand = (url, body, token) => request(url, "POST", body, undefined, token);
 
-export function searchAssignees(url, query, signal) {
-  const searchUrl = new URL(url, document.baseURI);
-  searchUrl.searchParams.set("q", query);
-  return request(searchUrl, "GET", undefined, signal);
+function withId(url, id) {
+  return url.replace("00000000-0000-0000-0000-000000000000", encodeURIComponent(id));
+}
+
+function directoryUrl(url, { query, departmentId, roleId }) {
+  const result = new URL(url, document.baseURI);
+  if (query) result.searchParams.set("q", query);
+  if (departmentId) result.searchParams.set("departmentId", departmentId);
+  if (roleId) result.searchParams.set("roleId", roleId);
+  return result;
+}
+
+export function getDepartmentRoles(url, departmentId, signal) {
+  return request(withId(url, departmentId), "GET", undefined, signal);
+}
+
+export function getAssignee(url, id, filters = {}, signal) {
+  return request(directoryUrl(withId(url, id), filters), "GET", undefined, signal);
+}
+
+export function searchAssignees(url, { signal, ...filters } = {}) {
+  return request(directoryUrl(url, filters), "GET", undefined, signal);
+}
+
+export function searchDelegationCandidates(url, query, signal) {
+  return request(directoryUrl(url, { query }), "GET", undefined, signal);
 }

@@ -15,9 +15,11 @@ public class UsersControllerTests
         var user = new UserDto(Guid.NewGuid(), "أحمد", "ahmed@example.test", Guid.NewGuid(), "Records");
         var service = new SearchUserService([user]);
 
-        var result = await new UsersController(service).Search(query);
+        var departmentId = Guid.NewGuid();
+        var roleId = Guid.NewGuid();
+        var result = await new UsersController(service).Search(query, departmentId, roleId);
 
-        Assert.Equal(query, Assert.Single(service.SearchTerms));
+        Assert.Equal((query, (Guid?)departmentId, (Guid?)roleId), Assert.Single(service.Searches));
         var response = Assert.IsType<OkObjectResult>(result);
         Assert.Equal(user, Assert.Single(Assert.IsAssignableFrom<IReadOnlyList<UserDto>>(response.Value)));
     }
@@ -34,16 +36,18 @@ public class UsersControllerTests
 
     private sealed class SearchUserService(IReadOnlyList<UserDto> results) : IUserService
     {
-        public List<string?> SearchTerms { get; } = [];
+        public List<(string? Query, Guid? DepartmentId, Guid? RoleId)> Searches { get; } = [];
 
-        public Task<IReadOnlyList<UserDto>> SearchAsync(string? searchTerm)
+        public Task<IReadOnlyList<UserDto>> SearchAsync(
+            string? searchTerm, Guid? departmentId = null, Guid? roleId = null)
         {
-            SearchTerms.Add(searchTerm);
+            Searches.Add((searchTerm, departmentId, roleId));
             return Task.FromResult(results);
         }
 
         public Task<bool> IsActiveAsync(Guid id) => throw new NotSupportedException();
         public Task<UserDto?> GetByIdAsync(Guid id) => throw new NotSupportedException();
+        public Task<UserDto?> GetActiveByIdAsync(Guid id, Guid? departmentId = null, Guid? roleId = null) => throw new NotSupportedException();
         public Task<IReadOnlyList<UserDto>> GetByOrganizationalUnitAsync(Guid unitId) => throw new NotSupportedException();
     }
 }

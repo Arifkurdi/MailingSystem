@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using MailingSystem.Core.Constants;
 using MailingSystem.Core.DTOs;
 using MailingSystem.Core.Entities;
 using MailingSystem.Core.Enums;
@@ -30,6 +31,11 @@ public class WorkflowServiceTests : IAsyncLifetime
             FullName = "Test employee",
             Email = "workflow@example.test",
             OrganizationalUnit = new OrganizationalUnit { Id = _departmentId, Name = "Workflow testing" },
+        });
+        db.UserRoles.Add(new UserRole
+        {
+            UserId = _userId,
+            Role = new Role { Name = "Manager", Code = RoleCodes.Manager },
         });
         await db.SaveChangesAsync();
     }
@@ -74,6 +80,35 @@ public class WorkflowServiceTests : IAsyncLifetime
         Assert.Equal(token, stored.Version);
         Assert.Equal(UnfinishedXml, stored.BpmnXml);
         Assert.Equal(WorkflowVersionStatus.Draft, stored.Status);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RoleAssignmentSurvivesDraftSaveAndCanBePublished(bool specificEmployee)
+    {
+        var published = await CreateWorkflowAsync(ValidXml, WorkflowVersionStatus.Published);
+        var draft = await CreateNextVersionAsync(published.WorkflowDefinitionId);
+        var role = new Role { Name = "Auditor", Code = "AUDITOR" };
+        var employee = specificEmployee ? $" assignedUser=\"{_userId}\"" : "";
+        var xml = ValidXml.Replace(
+            $"assignmentType=\"user\" assignedUser=\"{_userId}\"",
+            $"assignmentType=\"role\" assignedDepartment=\"{_departmentId}\" assignedRole=\"{role.Id}\"{employee}");
+        Assert.NotEqual(ValidXml, xml);
+
+        await using var db = OpenContext();
+        db.UserRoles.Add(new UserRole { UserId = _userId, Role = role });
+        await db.SaveChangesAsync();
+        var service = Service(db);
+        var token = await service.SaveDraftAsync(draft.Id, new(xml, draft.Version));
+        var saved = await ReadVersionAsync(draft.Id);
+        Assert.Equal(xml, saved.BpmnXml);
+        Assert.Contains("assignmentType=\"role\"", saved.BpmnXml);
+        Assert.True((await service.ValidateAsync(draft.Id)).IsValid);
+        Assert.True((await service.PublishAsync(draft.Id, token)).IsValid);
+        Assert.Equal(WorkflowVersionStatus.Published, (await ReadVersionAsync(draft.Id)).Status);
+        Assert.Equal(xml, (await ReadVersionAsync(draft.Id)).BpmnXml);
+        Assert.Equal(WorkflowVersionStatus.Superseded, (await ReadVersionAsync(published.Id)).Status);
     }
 
     [Theory]
@@ -135,7 +170,7 @@ public class WorkflowServiceTests : IAsyncLifetime
 
     [Theory]
     [InlineData("", "requires a valid user ID")]
-    [InlineData("role", "must be assigned to a user or department")]
+    [InlineData("role", "requires a valid department ID")]
     public async Task Publish_RejectsStructurallyValidDraftWithInvalidAssignment(string assignment, string expected)
     {
         var xml = assignment == ""
@@ -256,6 +291,60 @@ public class WorkflowServiceTests : IAsyncLifetime
         var stored = await ReadVersionAsync(draft.Id);
         Assert.Equal(WorkflowVersionStatus.Published, stored.Status);
         Assert.Equal(draft.BpmnXml, stored.BpmnXml);
+    }
+
+    [Fact]
+    public async Task Publish_RequiresActiveManagerButAllowsExplicitSecretaryRole()
+    {
+        await using var db = OpenContext();
+        var manager = await db.Roles.SingleAsync(role => role.Code == RoleCodes.Manager);
+        manager.IsActive = false;
+        var secretary = new Role { Name = "Secretary", Code = RoleCodes.Secretary };
+        db.UserRoles.Add(new UserRole { UserId = _userId, Role = secretary });
+        await db.SaveChangesAsync();
+
+        var draft = await CreateWorkflowAsync(ConditionalXml());
+        var service = Service(db);
+        var error = Assert.Single((await service.PublishAsync(draft.Id, draft.Version)).Errors);
+        Assert.Equal("review", error.ElementId);
+        Assert.Contains("no active manager", error.Message);
+        var explicitSecretary = draft.BpmnXml.Replace(
+            "assignmentType=\"department\"", $"assignmentType=\"role\" assignedRole=\"{secretary.Id}\"");
+        var token = await service.SaveDraftAsync(draft.Id, new(explicitSecretary, draft.Version));
+        Assert.True((await service.PublishAsync(draft.Id, token)).IsValid);
+    }
+
+    [Theory]
+    [InlineData("inactive role", "missing or inactive role")]
+    [InlineData("missing role", "missing or inactive role")]
+    [InlineData("unassigned role", "no eligible employees")]
+    [InlineData("missing membership", "user ineligible")]
+    [InlineData("wrong department", "user ineligible")]
+    public async Task Publish_RejectsUnavailableRoleAssignments(string scenario, string diagnostic)
+    {
+        await using var db = OpenContext();
+        var role = new Role { Name = "Auditor", Code = "AUDITOR", IsActive = scenario != "inactive role" };
+        if (scenario != "missing role")
+            db.Roles.Add(role);
+        if (scenario == "wrong department")
+        {
+            var employee = await db.Users.SingleAsync(user => user.Id == _userId);
+            var unit = new OrganizationalUnit { Name = "Other department" };
+            db.OrganizationalUnits.Add(unit);
+            employee.OrganizationalUnitId = unit.Id;
+            db.UserRoles.Add(new UserRole { UserId = _userId, Role = role });
+        }
+        await db.SaveChangesAsync();
+
+        var specific = scenario is "missing membership" or "wrong department" ? $" assignedUser=\"{_userId}\"" : "";
+        var xml = ConditionalXml().Replace(
+            "assignmentType=\"department\"", $"assignmentType=\"role\" assignedRole=\"{role.Id}\"{specific}");
+        var draft = await CreateWorkflowAsync(xml);
+        var result = await Service(db).PublishAsync(draft.Id, draft.Version);
+        var error = Assert.Single(result.Errors);
+        Assert.Equal("review", error.ElementId);
+        Assert.Contains(diagnostic, error.Message);
+        Assert.Equal(WorkflowVersionStatus.Draft, (await ReadVersionAsync(draft.Id)).Status);
     }
 
     [Fact]

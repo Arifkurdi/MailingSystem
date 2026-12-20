@@ -13,6 +13,7 @@ namespace MailingSystem.Tests.Services;
 public class WorkflowRuntimePersistenceTests : IAsyncLifetime
 {
     private const string PreviousMigration = "20261208180359_AddWorkflowVersionConstraints";
+    private const string BeforeAssignmentRulesRemoval = "20261217094043_AddWorkflowTaskDelegation";
     private const int ForeignKeyViolation = 787;
     private const int ForeignKeyRestrictViolation = 1811; // SQLite implements ON DELETE RESTRICT as a trigger.
     private const int UniqueViolation = 2067;
@@ -37,12 +38,8 @@ public class WorkflowRuntimePersistenceTests : IAsyncLifetime
             Email = "runtime@example.test",
             OrganizationalUnit = new OrganizationalUnit { Id = _unitId, Name = "HR" },
         });
-        db.WorkflowVersions.Add(new WorkflowVersion
-        {
-            Id = _workflowVersionId,
-            CreatedById = _userId,
-            WorkflowDefinition = new WorkflowDefinition { Name = "Resignation", CreatedById = _userId },
-        });
+        var definition = new WorkflowDefinition { Name = "Resignation", CreatedById = _userId };
+        db.WorkflowDefinitions.Add(definition);
         await db.SaveChangesAsync();
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO Mails (Id, Title, Subject, Body, SenderId, Status, CreatedAt, Version)
@@ -50,6 +47,11 @@ public class WorkflowRuntimePersistenceTests : IAsyncLifetime
                     {_userId}, {(int)MailStatus.Draft}, {DateTime.UtcNow}, {Guid.NewGuid()});
             """);
         await db.Database.MigrateAsync();
+        db.WorkflowVersions.Add(new WorkflowVersion
+        {
+            Id = _workflowVersionId, WorkflowDefinitionId = definition.Id, CreatedById = _userId,
+        });
+        await db.SaveChangesAsync();
     }
 
     public Task DisposeAsync() => _connection.DisposeAsync().AsTask();
@@ -65,6 +67,69 @@ public class WorkflowRuntimePersistenceTests : IAsyncLifetime
         Assert.Equal("Resignation request", mail.Subject);
         Assert.Equal("Please review my request.", mail.Body);
         Assert.Null(mail.SelectedWorkflowVersionId);
+    }
+
+    [Fact]
+    public async Task AssignmentRulesMigrationRejectsLegacyVersionsWithoutDeletingData()
+    {
+        await using var db = OpenContext();
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync(BeforeAssignmentRulesRemoval);
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE WorkflowVersions SET AssignmentSemanticsVersion = 1 WHERE Id = {_workflowVersionId};
+            UPDATE Mails SET SelectedWorkflowVersionId = {_workflowVersionId} WHERE Id = {_mailId};
+            """);
+        var instance = NewInstance();
+        db.WorkflowInstances.Add(instance);
+        await db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<SqliteException>(() => migrator.MigrateAsync());
+        Assert.Contains("Remove legacy workflow versions", error.Message);
+        Assert.Equal(_workflowVersionId, (await db.WorkflowVersions.SingleAsync()).Id);
+        Assert.Equal(instance.Id, (await db.WorkflowInstances.SingleAsync()).Id);
+        Assert.Equal(_workflowVersionId, (await db.Mails.SingleAsync()).SelectedWorkflowVersionId);
+    }
+
+    [Fact]
+    public async Task DelegationConstraintsRejectSelfDelegationIncompleteRevocationAndSecondActiveRecord()
+    {
+        var instance = await CreateInstanceAsync();
+        var task = await CreateTaskAsync(instance.Id);
+        await using var db = OpenContext();
+        var colleague = new User
+        {
+            FullName = "Delegate", Email = "delegate@example.test", OrganizationalUnitId = _unitId,
+        };
+        db.Users.Add(colleague);
+        await db.SaveChangesAsync();
+        var delegation = new WorkflowTaskDelegation
+        {
+            WorkflowTaskId = task.Id, DelegatedById = _userId, DelegatedToId = _userId,
+        };
+        db.WorkflowTaskDelegations.Add(delegation);
+        await AssertConstraintAsync(db, CheckViolation);
+        delegation.DelegatedToId = colleague.Id;
+        delegation.RevokedAt = DateTime.UtcNow;
+        await AssertConstraintAsync(db, CheckViolation);
+        delegation.RevokedAt = null;
+        await db.SaveChangesAsync();
+
+        db.WorkflowTaskDelegations.Add(new WorkflowTaskDelegation
+        {
+            WorkflowTaskId = task.Id, DelegatedById = colleague.Id, DelegatedToId = _userId,
+        });
+        await AssertConstraintAsync(db, UniqueViolation);
+    }
+
+    [Fact]
+    public async Task EffectiveDelegateForeignKeyRejectsAnUnknownUser()
+    {
+        var instance = await CreateInstanceAsync();
+        var task = await CreateTaskAsync(instance.Id);
+        await using var db = OpenContext();
+        var tracked = await db.WorkflowTasks.SingleAsync(item => item.Id == task.Id);
+        tracked.DelegatedToUserId = Guid.NewGuid();
+        await AssertConstraintAsync(db, ForeignKeyViolation);
     }
 
     [Fact]
@@ -135,6 +200,29 @@ public class WorkflowRuntimePersistenceTests : IAsyncLifetime
         db.WorkflowTasks.Add(task);
 
         await AssertConstraintAsync(db, CheckViolation);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RoleAssignmentRequiresDepartmentAndRestrictsRoleDeletion(bool assignSpecificUser)
+    {
+        var instance = await CreateInstanceAsync();
+        await using var db = OpenContext();
+        var task = NewUserTask(instance.Id, "review");
+        var role = new Role { Name = "Auditor", Code = "AUDITOR" };
+        task.AssignedUserId = assignSpecificUser ? _userId : null;
+        task.AssignedRole = role;
+        db.WorkflowTasks.Add(task);
+        await AssertConstraintAsync(db, CheckViolation);
+
+        task.AssignedUnitId = _unitId;
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        Assert.Equal(role.Id, (await db.WorkflowTasks.SingleAsync()).AssignedRoleId);
+        db.ChangeTracker.Clear();
+        db.Roles.Remove(await db.Roles.SingleAsync());
+        await AssertConstraintAsync(db, ForeignKeyRestrictViolation);
     }
 
     [Fact]

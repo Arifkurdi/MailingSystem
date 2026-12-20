@@ -100,6 +100,14 @@
         <button type="button" data-editor-command="insertTable" title="@Localizer["EditorInsertTable"]" aria-label="@Localizer["EditorInsertTable"]">
             <i class="bi bi-table"></i>
         </button>
+
+        <environment include="Development">
+            <span class="toolbar-divider"></span>
+            <button type="button" data-attachment-picker title="@Localizer["AttachmentBrowse"]" aria-label="@Localizer["AttachmentBrowse"]">
+                <i class="bi bi-paperclip" aria-hidden="true"></i>
+            </button>
+            <input type="file" multiple data-attachment-input hidden accept=".pdf,.docx,.xlsx,.pptx,.jpg,.jpeg,.png,.txt" />
+        </environment>
     </div>
 
     <div class="mail-editor-toolbar mail-editor-table-toolbar" role="group" aria-label="@Localizer["EditorTableEditing"]" hidden>

@@ -1,3 +1,4 @@
+using MailingSystem.Core.Constants;
 using MailingSystem.Core.Entities;
 using MailingSystem.Core.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +10,7 @@ public static class DatabaseSeeder
     public static async Task SeedAsync(AppDbContext context, Guid developmentUserId)
     {
         await SeedDirectoryAsync(context, developmentUserId);
+        await SeedRolesAsync(context);
         await SeedMailAsync(context);
         await SeedMockMailboxAsync(context, developmentUserId);
     }
@@ -41,6 +43,61 @@ public static class DatabaseSeeder
         );
 
         await context.SaveChangesAsync();
+    }
+
+    private static async Task SeedRolesAsync(AppDbContext context)
+    {
+        var definitions = new[]
+        {
+            new Role { Name = "مدير الإدارة", Code = RoleCodes.Manager },
+            new Role { Name = "سكرتير الإدارة", Code = RoleCodes.Secretary },
+            new Role { Name = "محاسب", Code = "ACCOUNTANT" },
+            new Role { Name = "مراجع", Code = "AUDITOR" },
+            new Role { Name = "مهندس برمجيات", Code = "SOFTWARE_ENGINEER" },
+            new Role { Name = "موظف موارد بشرية", Code = "HR_OFFICER" },
+        };
+        var memberships = new (string Email, string Code)[]
+        {
+            ("hr.manager@example.com", RoleCodes.Manager),
+            ("it.manager@example.com", RoleCodes.Manager),
+            ("finance.manager@example.com", RoleCodes.Manager),
+            ("finance.manager@example.com", "ACCOUNTANT"),
+            ("accountant@example.com", "ACCOUNTANT"),
+            ("developer@example.com", "SOFTWARE_ENGINEER"),
+            ("hr.officer@example.com", "HR_OFFICER"),
+        };
+
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var codes = definitions.Select(role => role.Code).ToArray();
+        var roles = await context.Roles.Where(role => codes.Contains(role.Code))
+            .ToDictionaryAsync(role => role.Code, role => role.Id);
+
+        foreach (var role in definitions)
+        {
+            if (roles.TryAdd(role.Code, role.Id))
+                context.Roles.Add(role);
+        }
+
+        var emails = memberships.Select(membership => membership.Email).Distinct().ToArray();
+        var users = await context.Users.Where(user => emails.Contains(user.Email))
+            .ToDictionaryAsync(user => user.Email, user => user.Id);
+        var userIds = users.Values.ToArray();
+        var existingMemberships = (await context.UserRoles
+            .Where(membership => userIds.Contains(membership.UserId))
+            .Select(membership => new { membership.UserId, membership.RoleId })
+            .ToListAsync())
+            .Select(membership => (membership.UserId, membership.RoleId))
+            .ToHashSet();
+
+        foreach (var (email, code) in memberships)
+        {
+            var roleId = roles[code];
+            if (users.TryGetValue(email, out var userId) && existingMemberships.Add((userId, roleId)))
+                context.UserRoles.Add(new UserRole { UserId = userId, RoleId = roleId });
+        }
+
+        await context.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 
     private static async Task SeedMailAsync(AppDbContext context)

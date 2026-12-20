@@ -12,25 +12,6 @@
 <div class="mail-table">
     <div class="mail-list-toolbar">
         <div class="folder-name">@Localizer[Model.FolderName]</div>
-        @if (Model.Folder == MailFolder.Inbox)
-        {
-            var notificationMail = mails.Items.FirstOrDefault();
-            var detailsUrl = notificationMail is null ? null : Url.Action("Index", "Details", new
-            {
-                id = notificationMail.Id,
-                page = mails.Page,
-                folder = Model.FolderName,
-                search = Model.Search,
-                unreadOnly = Model.UnreadOnly ? true : (bool?)null,
-            });
-            <button type="button" class="action-button" id="showNewMessageNotification"
-                    data-details-url="@detailsUrl"
-                    data-notification-title="@Localizer["NewMessage"]"
-                    data-notification-message="@notificationMail?.Subject"
-                    disabled="@(detailsUrl is null)">
-                @Localizer["MailNotificationPreview"]
-            </button>
-        }
         @if (canFilterUnread)
         {
             <a class="action-button text-decoration-none" asp-controller="Home" asp-action="@Model.FolderName"

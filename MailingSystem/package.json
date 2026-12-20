@@ -5,11 +5,12 @@
   "scripts": {
     "build:editor": "esbuild Client/mail-editor.js --bundle --minify --format=iife --outfile=wwwroot/js/mail-editor.bundle.js",
     "watch:editor": "esbuild Client/mail-editor.js --bundle --format=iife --sourcemap --outfile=wwwroot/js/mail-editor.bundle.js --watch",
-    "build:toaster": "esbuild Client/toaster.js --bundle --minify --format=iife --outfile=wwwroot/js/toaster.bundle.js",
+    "build:toaster": "esbuild Client/toaster.js --bundle --minify --format=iife --sourcemap --outfile=wwwroot/js/toaster.bundle.js",
     "watch:toaster": "esbuild Client/toaster.js --bundle --format=iife --sourcemap --outfile=wwwroot/js/toaster.bundle.js --watch",
     "build:workflow": "node Scripts/build-workflow.mjs",
     "watch:workflow": "node Scripts/build-workflow.mjs --watch",
-    "build": "npm run build:editor && npm run build:toaster && npm run build:workflow"
+    "build": "npm run build:editor && npm run build:toaster && npm run build:workflow && npm run build:attachments",
+    "build:attachments": "node Scripts/build-attachments.mjs"
   },
   "keywords": [],
   "author": "",
@@ -17,6 +18,7 @@
   "description": "",
   "dependencies": {
     "@bpmn-io/properties-panel": "^3.60.2",
+    "@microsoft/signalr": "^10.0.11",
     "@tiptap/core": "^3.34.0",
     "@tiptap/extension-table": "^3.34.0",
     "@tiptap/extension-text-align": "^3.34.0",
@@ -25,7 +27,8 @@
     "@tiptap/starter-kit": "^3.34.0",
     "@yusufceng1z/ding": "^0.0.6",
     "bpmn-js": "^18.33.1",
-    "bpmn-js-properties-panel": "^5.65.4"
+    "bpmn-js-properties-panel": "^5.65.4",
+    "pdfjs-dist": "6.5.438"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"

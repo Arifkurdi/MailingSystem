@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using MailingSystem.Core.Constants;
 using MailingSystem.Core.DTOs;
 using MailingSystem.Core.Entities;
 using MailingSystem.Core.Enums;
@@ -46,6 +47,9 @@ public class WorkflowEngineTests : IAsyncLifetime
             Employee(_inactiveHr, HrUnit, active: false), Employee(_childMember, child.Id),
             Employee(_it, ItUnit), Employee(_finance, FinanceUnit)
         );
+        var manager = new Role { Name = "Manager", Code = RoleCodes.Manager };
+        db.UserRoles.AddRange(new[] { _hr, _secondHr, _inactiveHr, _childMember, _it, _finance }
+            .Select(id => new UserRole { UserId = id, Role = manager }));
         db.Mails.Add(new Mail
         {
             Id = _mail,
@@ -303,6 +307,62 @@ public class WorkflowEngineTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task RoleHandoffRollsBackWhenMembershipIsRevokedBeforeTheDecision()
+    {
+        var role = new Role { Name = "Auditor", Code = "AUDITOR" };
+        await using (var db = OpenContext())
+        {
+            db.UserRoles.Add(new UserRole { UserId = _it, Role = role });
+            await db.SaveChangesAsync();
+        }
+        await UpdateVersionAsync(version => version.BpmnXml = ResignationXml.Replace(
+            $"""assignmentType="department" assignedDepartment="{ItUnit:D}" />""",
+            $"""assignmentType="role" assignedDepartment="{ItUnit:D}" assignedRole="{role.Id}" />"""));
+        var task = await ReadTaskAsync((await StartAsync()).PendingTaskId!.Value);
+        var instance = await ReadInstanceAsync();
+        await using (var db = OpenContext())
+        {
+            db.UserRoles.Remove(await db.UserRoles.SingleAsync(membership => membership.RoleId == role.Id));
+            await db.SaveChangesAsync();
+        }
+        await Assert.ThrowsAsync<ValidationException>(() => CompleteAsync(task, _hr));
+        await AssertRolledBackAsync(task, instance.Version);
+        await using (var db = OpenContext())
+        {
+            Assert.False(await db.Notifications.AnyAsync(item => item.UserId == _it));
+            db.UserRoles.Add(new UserRole { UserId = _it, RoleId = role.Id });
+            await db.SaveChangesAsync();
+        }
+
+        var result = await CompleteAsync(task, _hr);
+        var successor = await ReadTaskAsync(result.PendingTaskId!.Value);
+        Assert.Equal(role.Id, successor.AssignedRoleId);
+    }
+
+    [Fact]
+    public async Task TwoEligibleRoleMembersCannotBothCompleteTheSameTask()
+    {
+        var role = new Role { Name = "Auditor", Code = "AUDITOR" };
+        await using (var db = OpenContext())
+        {
+            db.UserRoles.AddRange(new[] { _hr, _secondHr }.Select(id => new UserRole { UserId = id, Role = role }));
+            await db.SaveChangesAsync();
+        }
+        await UpdateVersionAsync(version => version.BpmnXml = ResignationXml.Replace(
+            $"""assignmentType="department" assignedDepartment="{HrUnit:D}" />""",
+            $"""assignmentType="role" assignedDepartment="{HrUnit:D}" assignedRole="{role.Id}" />"""));
+        var task = await ReadTaskAsync((await StartAsync()).PendingTaskId!.Value);
+
+        var attempts = await RaceAsync(() => CompleteAsync(task, _hr), () => CompleteAsync(task, _secondHr));
+
+        Assert.Single(attempts, error => error is null);
+        Assert.IsType<DbUpdateConcurrencyException>(Assert.Single(attempts, error => error is not null));
+        await using var verify = OpenContext();
+        Assert.Single(await verify.WorkflowHistory.Where(entry => entry.EventType == WorkflowEventType.TaskCompleted).ToListAsync());
+        Assert.Equal("ITApproval", (await verify.WorkflowTasks.SingleAsync(item => item.Status == WorkflowTaskStatus.Pending)).BpmnElementId);
+    }
+
+    [Fact]
     public async Task FailedSuccessorInsertRollsBackBothSaves()
     {
         var task = await ReadTaskAsync((await StartAsync()).PendingTaskId!.Value);
@@ -340,17 +400,35 @@ public class WorkflowEngineTests : IAsyncLifetime
         Assert.Equal(5, await db.WorkflowHistory.CountAsync());
     }
 
-    [Fact]
-    public async Task ConcurrentApprovalsCommitOnlyOneDecisionAndSuccessor()
+    [Theory]
+    [InlineData(WorkflowTaskOutcome.Approved)]
+    [InlineData(WorkflowTaskOutcome.Rejected)]
+    public async Task ConcurrentDecisionsCommitOnlyOneOutcomeAndItsBranch(WorkflowTaskOutcome otherOutcome)
     {
         var task = await ReadTaskAsync((await StartAsync()).PendingTaskId!.Value);
-        var failures = await RaceAsync(() => CompleteAsync(task, _hr), () => CompleteAsync(task, _secondHr));
+        var failures = await RaceAsync(() => CompleteAsync(task, _hr), () => CompleteAsync(task, _secondHr, otherOutcome));
 
         Assert.Single(failures, failure => failure is null);
         Assert.IsType<DbUpdateConcurrencyException>(Assert.Single(failures, failure => failure is not null));
         await using var db = OpenContext();
-        Assert.Equal(2, await db.WorkflowTasks.CountAsync());
-        Assert.Equal("ITApproval", (await db.WorkflowTasks.SingleAsync(item => item.Status == WorkflowTaskStatus.Pending)).BpmnElementId);
+        var winner = await db.WorkflowTasks.SingleAsync(item => item.Id == task.Id);
+        var instance = await db.WorkflowInstances.SingleAsync();
+        if (winner.Outcome == WorkflowTaskOutcome.Rejected)
+        {
+            Assert.Equal(WorkflowInstanceStatus.Rejected, instance.Status);
+            Assert.Equal("RejectedEnd", instance.CurrentNodeId);
+            Assert.Single(await db.WorkflowTasks.ToListAsync());
+            Assert.Equal(_secondHr, winner.CompletedById);
+            Assert.Single(await db.Notifications.Where(item => item.Type == NotificationType.WorkflowCancelled).ToListAsync());
+        }
+        else
+        {
+            Assert.Equal(WorkflowInstanceStatus.Waiting, instance.Status);
+            Assert.Equal(2, await db.WorkflowTasks.CountAsync());
+            var successor = await db.WorkflowTasks.SingleAsync(item => item.Status == WorkflowTaskStatus.Pending);
+            Assert.Equal("ITApproval", successor.BpmnElementId);
+            Assert.Equal(_it, (await db.Notifications.SingleAsync(item => item.WorkflowTaskId == successor.Id)).UserId);
+        }
         Assert.Equal(1, await db.WorkflowHistory.CountAsync(item => item.EventType == WorkflowEventType.TaskCompleted));
     }
 

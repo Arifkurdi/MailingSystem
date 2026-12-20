@@ -14,11 +14,13 @@ public class WorkflowService : IWorkflowService
 {
     private readonly AppDbContext _context;
     private readonly BpmnParser _parser;
+    private readonly WorkflowTaskAccess _taskAccess;
 
-    public WorkflowService(AppDbContext context, BpmnParser parser)
+    public WorkflowService(AppDbContext context, BpmnParser parser, WorkflowTaskAccess? taskAccess = null)
     {
         _context = context;
         _parser = parser;
+        _taskAccess = taskAccess ?? new WorkflowTaskAccess(context);
     }
 
     public async Task<Guid> CreateAsync(Guid userId, CreateWorkflowDto dto)
@@ -226,38 +228,38 @@ public class WorkflowService : IWorkflowService
         if (!result.IsValid)
             return result;
 
-        var assignments = graph!.Nodes
-            .Where(node => node.Assignment is not null)
-            .Select(node => (TaskId: node.Id, Type: node.Assignment!.Type, TargetId: Guid.Parse(node.Assignment.Target)))
-            .ToArray();
-        var userIds = assignments.Where(item => item.Type == AssignmentType.User)
-            .Select(item => item.TargetId).Distinct().ToArray();
-        var unitIds = assignments.Where(item => item.Type == AssignmentType.Department)
-            .Select(item => item.TargetId).Distinct().ToArray();
-
-        var activeUsers = await _context.Users.Where(user => user.IsActive && userIds.Contains(user.Id))
-            .Select(user => user.Id).ToListAsync();
-        var units = await _context.OrganizationalUnits.Where(unit => unitIds.Contains(unit.Id))
-            .Select(unit => unit.Id).ToListAsync();
-        var activeUserSet = activeUsers.ToHashSet();
-        var unitSet = units.ToHashSet();
-
         var errors = new List<WorkflowValidationError>();
-        foreach (var assignment in assignments)
+        foreach (var tasks in graph!.Nodes.Where(node => node.Assignment is not null).GroupBy(node => node.Assignment!))
         {
-            var reason = assignment.Type switch
-            {
-                AssignmentType.User when !activeUserSet.Contains(assignment.TargetId) => "a missing or inactive user",
-                AssignmentType.Department when !unitSet.Contains(assignment.TargetId) => "a missing department",
-                _ => null,
-            };
-            if (reason is null)
-                continue;
-
-            errors.Add(new($"User task {assignment.TaskId} is assigned to {reason}.", assignment.TaskId));
+            var reason = await GetUnavailableAssignmentReasonAsync(tasks.Key);
+            if (reason is not null)
+                errors.AddRange(tasks.Select(task => new WorkflowValidationError(
+                    $"User task {task.Id} is assigned to {reason}.", task.Id)));
         }
 
         return new WorkflowValidationResult(errors);
+    }
+
+    private async Task<string?> GetUnavailableAssignmentReasonAsync(TaskAssignment assignment)
+    {
+        if (await _taskAccess.EligibleUsers(assignment).AnyAsync())
+            return null;
+
+        if (assignment.DepartmentId is Guid departmentId &&
+            !await _context.OrganizationalUnits.AnyAsync(unit => unit.Id == departmentId))
+            return "a missing department";
+
+        if (assignment.RoleId is Guid roleId &&
+            !await _context.Roles.AnyAsync(role => role.Id == roleId && role.IsActive))
+            return "a missing or inactive role";
+
+        return assignment.Type switch
+        {
+            AssignmentType.User => "a missing or inactive user",
+            AssignmentType.Department => "a department with no active manager",
+            AssignmentType.Role when assignment.UserId is not null => "a user ineligible for the selected department and role",
+            _ => "a departmental role with no eligible employees",
+        };
     }
 
     public async Task<WorkflowValidationResult> PublishAsync(Guid versionId, Guid expectedVersion)

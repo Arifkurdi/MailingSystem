@@ -12,9 +12,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MailingSystem.Infrastructure.Services;
 
-public class WorkflowTaskService(AppDbContext context, BpmnParser parser, IMailService mailService)
+public class WorkflowTaskService(
+    AppDbContext context, BpmnParser parser, IMailService mailService, WorkflowTaskAccess? taskAccess = null)
     : IWorkflowTaskService
 {
+    private readonly WorkflowTaskAccess _taskAccess = taskAccess ?? new WorkflowTaskAccess(context);
+
     private static readonly Expression<Func<WorkflowTask, WorkflowTaskListItemDto>> TaskProjection =
         task => new WorkflowTaskListItemDto(
             task.Id, task.WorkflowInstanceId, task.WorkflowInstance.MailId, task.WorkflowInstance.Mail.Subject,
@@ -23,21 +26,73 @@ public class WorkflowTaskService(AppDbContext context, BpmnParser parser, IMailS
             task.AssignedUser == null ? null : task.AssignedUser.FullName,
             task.AssignedUnit == null ? null : task.AssignedUnit.Name,
             task.Status, task.Outcome, task.CreatedAt, task.CompletedAt
-        );
+        )
+        {
+            AssignmentType = task.AssignedRoleId != null ? AssignmentType.Role :
+                task.AssignedUnitId != null ? AssignmentType.Department : AssignmentType.User,
+            AssignedRoleName = task.AssignedRole == null ? null : task.AssignedRole.Name,
+            RequiresDepartmentManager = task.AssignedUnitId != null && task.AssignedRoleId == null,
+        };
 
     private static readonly Func<WorkflowTask, WorkflowTaskListItemDto> ProjectTask = TaskProjection.Compile();
 
-    public async Task<PagedResult<WorkflowTaskListItemDto>> GetPendingTasksAsync(Guid userId, int page = 1, int pageSize = 20)
+    public async Task<PagedResult<WorkflowTaskListItemDto>> GetPendingTasksAsync(
+        Guid userId, int page = 1, int pageSize = 20, WorkflowTaskFilter filter = WorkflowTaskFilter.AllVisible)
     {
-        var unitId = await RequireActiveEmployeeUnitAsync(userId);
-        return await PaginateAsync(PendingTasks(userId, unitId)
+        await RequireActiveEmployeeAsync(userId);
+        var actionable = _taskAccess.GetActionableTasks(userId);
+        var assistance = _taskAccess.GetAssistanceTasks(userId);
+        var visible = _taskAccess.GetVisiblePendingTasks(userId);
+        var query = filter switch
+        {
+            WorkflowTaskFilter.AllVisible => visible,
+            WorkflowTaskFilter.Actionable => actionable,
+            WorkflowTaskFilter.DelegatedToMe => actionable.Where(task => task.DelegatedToUserId == userId),
+            WorkflowTaskFilter.DelegatedByMe => visible.Where(task => task.Delegations.Any(record =>
+                record.DelegatedById == userId && record.EndedAt == null)),
+            WorkflowTaskFilter.Assistance => assistance,
+            _ => throw new ValidationException("Invalid task filter."),
+        };
+        var result = await PaginateAsync(query
             .OrderByDescending(task => task.CreatedAt).ThenByDescending(task => task.Id)
             .Select(TaskProjection), page, pageSize);
+
+        if (result.Items.Count == 0)
+            return result;
+
+        var pageIds = result.Items.Select(task => task.Id).ToArray();
+        var assignments = await query.Where(task => pageIds.Contains(task.Id))
+            .Select(task => new
+            {
+                task.Id,
+                CanComplete = actionable.Any(eligible => eligible.Id == task.Id),
+                CanAssist = assistance.Any(eligible => eligible.Id == task.Id),
+                task.DelegatedToUserId,
+                DelegatedToName = task.DelegatedToUser == null ? null : task.DelegatedToUser.FullName,
+                DelegatedByName = task.Delegations.Where(record => record.EndedAt == null)
+                    .Select(record => record.DelegatedBy.FullName).FirstOrDefault(),
+            }).ToDictionaryAsync(item => item.Id);
+        return result with
+        {
+            Items = result.Items.Where(task => assignments.ContainsKey(task.Id)).Select(task =>
+            {
+                var assignment = assignments[task.Id];
+                return task with
+                {
+                    CanComplete = assignment.CanComplete,
+                    CanAssist = assignment.CanAssist,
+                    IsAssistanceOnly = assignment.CanAssist && !assignment.CanComplete,
+                    IsDelegated = assignment.DelegatedToUserId.HasValue,
+                    DelegatedByName = assignment.DelegatedByName,
+                    DelegatedToName = assignment.DelegatedToName,
+                };
+            }).ToArray(),
+        };
     }
 
     public async Task<PagedResult<WorkflowTaskListItemDto>> GetCompletedTasksAsync(Guid userId, int page = 1, int pageSize = 20)
     {
-        await RequireActiveEmployeeUnitAsync(userId);
+        await RequireActiveEmployeeAsync(userId);
         var result = await PaginateAsync(CompletedTasks(userId)
             .OrderByDescending(task => task.CompletedAt).ThenByDescending(task => task.Id)
             .Select(TaskProjection), page, pageSize);
@@ -54,7 +109,8 @@ public class WorkflowTaskService(AppDbContext context, BpmnParser parser, IMailS
         var pinnedVersionIds = taskNodes.Values.Select(task => task.WorkflowVersionId).Distinct().ToArray();
         var versions = await context.WorkflowVersions.AsNoTracking().Where(version => pinnedVersionIds.Contains(version.Id))
             .Select(version => new { version.Id, version.BpmnXml }).ToListAsync();
-        var graphs = versions.ToDictionary(version => version.Id, version => ParseGraph(version.BpmnXml));
+        var graphs = versions.ToDictionary(version => version.Id,
+            version => ParseGraph(version.BpmnXml));
 
         return result with
         {
@@ -68,46 +124,95 @@ public class WorkflowTaskService(AppDbContext context, BpmnParser parser, IMailS
 
     public async Task<WorkflowTaskDetailsDto?> GetTaskAsync(Guid taskId, Guid userId)
     {
-        var unitId = await RequireActiveEmployeeUnitAsync(userId);
-        var pending = PendingTasks(userId, unitId);
-        var completed = CompletedTasks(userId);
-        var task = await context.WorkflowTasks.AsNoTracking()
-            .Where(task => task.Id == taskId &&
-                (pending.Any(eligible => eligible.Id == task.Id) || completed.Any(prior => prior.Id == task.Id)))
+        await RequireActiveEmployeeAsync(userId);
+        var actionable = _taskAccess.GetActionableTasks(userId);
+        var assistance = _taskAccess.GetAssistanceTasks(userId);
+        var original = _taskAccess.GetOriginalActionableTasks(userId);
+        var result = await _taskAccess.GetVisibleTasks(userId).Where(task => task.Id == taskId)
             .Include(task => task.WorkflowInstance).ThenInclude(instance => instance.Mail)
             .Include(task => task.WorkflowInstance).ThenInclude(instance => instance.StartedBy)
             .Include(task => task.WorkflowInstance).ThenInclude(instance => instance.WorkflowVersion)
                 .ThenInclude(version => version.WorkflowDefinition)
             .Include(task => task.AssignedUser)
             .Include(task => task.AssignedUnit)
+            .Include(task => task.AssignedRole)
             .Include(task => task.CompletedBy)
+            .Select(task => new
+            {
+                Task = task,
+                CanComplete = actionable.Any(eligible => eligible.Id == task.Id),
+                CanAssist = assistance.Any(eligible => eligible.Id == task.Id),
+                HasOriginalAuthority = original.Any(eligible => eligible.Id == task.Id),
+            })
             .SingleOrDefaultAsync();
-        if (task is null)
+        if (result is null)
             return null;
 
+        var task = result.Task;
         var mail = await mailService.GetByIdAsync(task.WorkflowInstance.MailId, userId);
         if (mail is null)
             return null;
 
-        var graph = ParseGraph(task.WorkflowInstance.WorkflowVersion.BpmnXml);
+        var delegations = await context.WorkflowTaskDelegations.AsNoTracking()
+            .Where(record => record.WorkflowTaskId == taskId)
+            .OrderByDescending(record => record.CreatedAt).ThenByDescending(record => record.Id)
+            .Select(record => new WorkflowTaskDelegationDto(
+                record.Id, record.DelegatedById, record.DelegatedBy.FullName,
+                record.DelegatedToId, record.DelegatedTo.FullName,
+                record.DelegatedById == userId || record.DelegatedToId == userId ? record.Reason : null,
+                record.CreatedAt, record.EndedAt, record.RevokedAt))
+            .ToListAsync();
+        var active = delegations.SingleOrDefault(record => record.EndedAt is null);
+
+        var version = task.WorkflowInstance.WorkflowVersion;
+        var graph = ParseGraph(version.BpmnXml);
         var isDecisionTask = graph?.IsDecisionTask(task.BpmnElementId);
-        IReadOnlyList<WorkflowTaskOutcome> outcomes = (task.Status, isDecisionTask) switch
+        IReadOnlyList<WorkflowTaskOutcome> outcomes = (result.CanComplete, isDecisionTask) switch
         {
-            (WorkflowTaskStatus.Pending, true) => [WorkflowTaskOutcome.Approved, WorkflowTaskOutcome.Rejected],
-            (WorkflowTaskStatus.Pending, false) when graph!.Nodes.Any(node => node.Id == task.BpmnElementId &&
+            (true, true) => [WorkflowTaskOutcome.Approved, WorkflowTaskOutcome.Rejected],
+            (true, false) when graph!.Nodes.Any(node => node.Id == task.BpmnElementId &&
                 node.Type == WorkflowNodeType.UserTask) => [WorkflowTaskOutcome.Approved],
             _ => [],
         };
 
         return new WorkflowTaskDetailsDto(
-            ProjectTask(task) with { IsDecisionTask = isDecisionTask }, mail, task.Version, outcomes,
+            ProjectTask(task) with
+            {
+                IsDecisionTask = isDecisionTask,
+                IsAssistanceOnly = result.CanAssist && !result.CanComplete,
+                IsDelegated = active is not null,
+                DelegatedByName = active?.DelegatedByName,
+                DelegatedToName = active?.DelegatedToName,
+                CanComplete = result.CanComplete,
+                CanAssist = result.CanAssist,
+            },
+            mail, task.Version, outcomes,
             task.CompletedBy?.FullName, task.Comment
-        );
+        )
+        {
+            CanComplete = result.CanComplete,
+            CanAssist = result.CanAssist,
+            CanDelegate = result.HasOriginalAuthority && task.DelegatedToUserId is null && active is null,
+            CanRevokeDelegation = result.HasOriginalAuthority && active?.DelegatedById == userId &&
+                active.DelegatedToId == task.DelegatedToUserId,
+            ActiveDelegation = active,
+            DelegationHistory = delegations,
+        };
+    }
+
+    public async Task<IReadOnlyList<UserDto>> GetDelegationCandidatesAsync(Guid taskId, Guid userId, string? query)
+    {
+        var task = _taskAccess.GetDelegatableTasks(userId).Where(candidate => candidate.Id == taskId);
+        if (!await task.AnyAsync())
+            throw new UnauthorizedAccessException("You cannot delegate this task.");
+
+        return await UserService.SearchDirectoryAsync(
+            _taskAccess.EligibleDelegates(userId).Where(_ => task.Any()), query);
     }
 
     public async Task<PagedResult<WorkflowRequestDto>> GetMyRequestsAsync(Guid userId, int page = 1, int pageSize = 20)
     {
-        await RequireActiveEmployeeUnitAsync(userId);
+        await RequireActiveEmployeeAsync(userId);
         var query = context.WorkflowInstances.AsNoTracking()
             .Where(instance => instance.StartedById == userId)
             .OrderByDescending(instance => instance.StartedAt).ThenByDescending(instance => instance.Id)
@@ -126,8 +231,12 @@ public class WorkflowTaskService(AppDbContext context, BpmnParser parser, IMailS
     public async Task<WorkflowRequesterTrackingDto?> GetRequesterTrackingAsync(Guid instanceId, Guid userId)
     {
         var snapshot = await ReadTrackingAsync(instanceId, userId, requesterOnly: true);
-        return snapshot is null ? null : WorkflowTrackingProjection.BuildRequester(
-            BuildTracking(snapshot), snapshot.Subject, snapshot.StartedAt, snapshot.PendingTaskId, snapshot.ActionTaskId);
+        if (snapshot is null)
+            return null;
+        var mail = await mailService.GetByIdAsync(snapshot.MailId, userId);
+        return WorkflowTrackingProjection.BuildRequester(
+            BuildTracking(snapshot), snapshot.Subject, snapshot.StartedAt, snapshot.PendingTaskId, snapshot.ActionTaskId)
+            with { Attachments = mail?.Attachments ?? [] };
     }
 
     // Staff allowlist authorization is enforced at the MVC entry points.
@@ -141,11 +250,12 @@ public class WorkflowTaskService(AppDbContext context, BpmnParser parser, IMailS
     }
 
     private WorkflowTrackingDto BuildTracking(TrackingSnapshot snapshot) =>
-        WorkflowTrackingProjection.BuildTracking(snapshot.Instance, snapshot.History, ParseGraph(snapshot.Instance.BpmnXml));
+        WorkflowTrackingProjection.BuildTracking(snapshot.Instance, snapshot.History,
+            ParseGraph(snapshot.Instance.BpmnXml), snapshot.Delegations);
 
     public async Task<PagedResult<WorkflowRequestDto>> GetAuditRequestsAsync(Guid definitionId, Guid staffId, int page)
     {
-        await RequireActiveEmployeeUnitAsync(staffId);
+        await RequireActiveEmployeeAsync(staffId);
         var query = context.WorkflowInstances.AsNoTracking()
             .Where(instance => instance.WorkflowVersion.WorkflowDefinitionId == definitionId)
             .OrderByDescending(instance => instance.StartedAt).ThenByDescending(instance => instance.Id)
@@ -164,7 +274,7 @@ public class WorkflowTaskService(AppDbContext context, BpmnParser parser, IMailS
             var connection = (SqliteConnection)context.Database.GetDbConnection();
             await using var transaction = connection.BeginTransaction(deferred: true);
             await using var enlisted = await context.Database.UseTransactionAsync(transaction);
-            var unitId = await RequireActiveEmployeeUnitAsync(userId);
+            await RequireActiveEmployeeAsync(userId);
             var instance = await context.WorkflowInstances.AsNoTracking()
                 .Where(instance => instance.Id == instanceId && (!requesterOnly || instance.StartedById == userId))
                 .Select(instance => new
@@ -172,7 +282,7 @@ public class WorkflowTaskService(AppDbContext context, BpmnParser parser, IMailS
                     Metadata = new WorkflowTrackingMetadata(instance.Id, instance.WorkflowVersion.WorkflowDefinitionId,
                         instance.WorkflowVersion.WorkflowDefinition.Name, instance.WorkflowVersion.VersionNumber,
                         instance.WorkflowVersion.BpmnXml, instance.Status, instance.CurrentNodeId),
-                    instance.Mail.Subject, instance.StartedAt,
+                    instance.MailId, instance.Mail.Subject, instance.StartedAt,
                 }).SingleOrDefaultAsync();
             if (instance is null)
                 return null;
@@ -181,8 +291,8 @@ public class WorkflowTaskService(AppDbContext context, BpmnParser parser, IMailS
             Guid? actionTaskId = null;
             if (requesterOnly && instance.Metadata.Status == WorkflowInstanceStatus.Waiting)
             {
-                var pendingForActor = PendingTasks(userId, unitId);
-                var pending = await WorkflowTaskEligibility.CurrentPending(context.WorkflowTasks.AsNoTracking())
+                var pendingForActor = _taskAccess.GetActionableTasks(userId);
+                var pending = await _taskAccess.GetCurrentPendingTasks()
                     .Where(task => task.WorkflowInstanceId == instanceId)
                     .Select(task => new { task.Id, CanAct = pendingForActor.Any(eligible => eligible.Id == task.Id) })
                     .SingleOrDefaultAsync();
@@ -202,9 +312,16 @@ public class WorkflowTaskService(AppDbContext context, BpmnParser parser, IMailS
                     entry.EventType == WorkflowEventType.TaskCompleted && entry.WorkflowTask != null
                         ? entry.WorkflowTask.Comment : null
                 )).ToListAsync();
+            var delegations = history.Any(entry => entry.EventType == WorkflowEventType.TaskDelegated)
+                ? await context.WorkflowTaskDelegations.AsNoTracking()
+                    .Where(record => record.WorkflowTask.WorkflowInstanceId == instanceId)
+                    .Select(record => new WorkflowDelegationTimelineRecord(
+                        record.WorkflowTaskId, new WorkflowDelegationParticipantsDto(record.DelegatedBy.FullName, record.DelegatedTo.FullName),
+                        record.CreatedAt, record.EndedAt, record.RevokedAt)).ToListAsync()
+                : [];
             await transaction.CommitAsync();
 
-            return new TrackingSnapshot(instance.Metadata, history, instance.Subject, instance.StartedAt,
+            return new TrackingSnapshot(instance.Metadata, history, delegations, instance.MailId, instance.Subject, instance.StartedAt,
                 pendingTaskId, actionTaskId);
         }
         finally
@@ -214,22 +331,24 @@ public class WorkflowTaskService(AppDbContext context, BpmnParser parser, IMailS
     }
 
     private sealed record TrackingSnapshot(
-        WorkflowTrackingMetadata Instance, IReadOnlyList<WorkflowHistoryDto> History, string Subject,
+        WorkflowTrackingMetadata Instance, IReadOnlyList<WorkflowHistoryDto> History,
+        IReadOnlyList<WorkflowDelegationTimelineRecord> Delegations, Guid MailId, string Subject,
         DateTime StartedAt, Guid? PendingTaskId, Guid? ActionTaskId);
 
-    public async Task<int> GetPendingCountAsync(Guid userId) =>
-        await PendingTasks(userId, await RequireActiveEmployeeUnitAsync(userId)).CountAsync();
-
-    private IQueryable<WorkflowTask> PendingTasks(Guid userId, Guid unitId) =>
-        WorkflowTaskEligibility.PendingFor(context.WorkflowTasks.AsNoTracking(), userId, unitId);
+    public async Task<int> GetPendingCountAsync(Guid userId)
+    {
+        await RequireActiveEmployeeAsync(userId);
+        return await _taskAccess.GetActionableTasks(userId).CountAsync();
+    }
 
     private IQueryable<WorkflowTask> CompletedTasks(Guid userId) =>
-        WorkflowTaskEligibility.CompletedBy(context.WorkflowTasks.AsNoTracking(), userId);
+        _taskAccess.GetCompletedTasks(userId);
 
-    private async Task<Guid> RequireActiveEmployeeUnitAsync(Guid userId) =>
-        await context.Users.AsNoTracking().Where(user => user.Id == userId && user.IsActive)
-            .Select(user => (Guid?)user.OrganizationalUnitId).SingleOrDefaultAsync()
-        ?? throw new UnauthorizedAccessException("Invalid or inactive employee.");
+    private async Task RequireActiveEmployeeAsync(Guid userId)
+    {
+        if (!await context.Users.AnyAsync(user => user.Id == userId && user.IsActive))
+            throw new UnauthorizedAccessException("Invalid or inactive employee.");
+    }
 
     private WorkflowGraph? ParseGraph(string xml)
     {

@@ -14,10 +14,19 @@ public class MailService : IMailService
     private readonly AppDbContext _context;
     private readonly IWorkflowEngine _workflowEngine;
 
-    public MailService(AppDbContext context, IWorkflowEngine workflowEngine)
+    private readonly INotificationService _notificationService;
+
+    private readonly IFileStorage? _fileStorage;
+    private readonly WorkflowTaskAccess _taskAccess;
+
+    public MailService(AppDbContext context, IWorkflowEngine workflowEngine, INotificationService? notificationService = null,
+        IFileStorage? fileStorage = null, WorkflowTaskAccess? taskAccess = null)
     {
         _context = context;
         _workflowEngine = workflowEngine;
+        _notificationService = notificationService ?? new NotificationService(context);
+        _fileStorage = fileStorage;
+        _taskAccess = taskAccess ?? new WorkflowTaskAccess(context);
     }
 
     public async Task<Guid> CreateDraftAsync(Guid senderId, ComposeMailDto dto)
@@ -91,53 +100,60 @@ public class MailService : IMailService
                 _context.Mails.Add(mail);
             SetRecipients(mail, dto);
 
+            AddMailNotifications(mail);
             await _context.SaveChangesAsync();
 
             if (mail.SelectedWorkflowVersionId is Guid selectedVersionId)
                 await _workflowEngine.StartAsync(senderId, new StartWorkflowDto(mail.Id, selectedVersionId));
 
             await transaction.CommitAsync();
+            await _notificationService.PublishCommittedAsync();
             return mail.Id;
         }
         catch (Exception error) when (SqliteWriteConflict.IsContention(error))
         {
             throw new DbUpdateConcurrencyException("The correspondence is busy. Retry the operation.", error);
         }
+        finally
+        {
+            _notificationService.ClearPending();
+        }
     }
 
     public async Task DeleteDraftAsync(Guid mailId, Guid senderId)
     {
-        await ValidateSenderAsync(senderId);
+        List<string> keys;
+        try
+        {
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+            await ValidateSenderAsync(senderId);
+            var mail = await GetOwnedDraftAsync(mailId, senderId);
+            keys = await _context.MailAttachments.Where(item => item.MailId == mailId)
+                .Select(item => item.StorageKey).ToListAsync();
+            _context.Mails.Remove(mail);
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+        }
+        catch (Exception error) when (SqliteWriteConflict.IsContention(error))
+        {
+            throw new DbUpdateConcurrencyException("The draft is busy. Retry the operation.", error);
+        }
 
-        var mail = await GetOwnedDraftAsync(mailId, senderId);
-
-        _context.Mails.Remove(mail);
-
-        await _context.SaveChangesAsync();
+        if (_fileStorage is not null)
+            foreach (var key in keys)
+                await _fileStorage.DeleteAsync(key);
     }
 
     public async Task<MailDetailsDto?> GetByIdAsync(Guid mailId, Guid userId)
     {
-        var unitId = await _context.Users.AsNoTracking()
-            .Where(user => user.Id == userId && user.IsActive)
-            .Select(user => (Guid?)user.OrganizationalUnitId)
-            .SingleOrDefaultAsync();
-        if (unitId is null)
+        if (!await _context.Users.AnyAsync(user => user.Id == userId && user.IsActive))
             throw new UnauthorizedAccessException("Invalid or inactive employee.");
 
-        var tasks = _context.WorkflowTasks.AsNoTracking();
-        var pending = WorkflowTaskEligibility.PendingFor(tasks, userId, unitId.Value);
-        var completed = WorkflowTaskEligibility.CompletedBy(tasks, userId);
         var query =
-            from m in _context.Mails.AsNoTracking()
+            from m in VisibleCorrespondence(_context, _taskAccess, userId)
             join execution in _context.WorkflowInstances.AsNoTracking() on m.Id equals execution.MailId into executions
             from workflow in executions.DefaultIfEmpty()
-            where m.Id == mailId &&
-                (m.SenderId == userId || (m.Status == MailStatus.Sent &&
-                    (m.Recipients.Any(recipient => recipient.UserId == userId) ||
-                     (workflow != null &&
-                        (pending.Any(task => task.WorkflowInstanceId == workflow.Id) ||
-                         completed.Any(task => task.WorkflowInstanceId == workflow.Id))))))
+            where m.Id == mailId
             select new MailDetailsDto(
                 m.Id,
                 m.Title,
@@ -158,6 +174,9 @@ public class MailService : IMailService
             )
             {
                 SelectedWorkflowVersionId = m.SelectedWorkflowVersionId,
+                Attachments = m.Attachments.OrderBy(item => item.UploadedAt).ThenBy(item => item.Id)
+                    .Select(item => new AttachmentDto(item.Id, item.OriginalFileName, item.ContentType,
+                        item.SizeInBytes, item.UploadedAt)).ToList(),
                 Workflow = workflow == null ? null : new WorkflowSummaryDto(
                     workflow.Id,
                     workflow.WorkflowVersion.WorkflowDefinition.Name,
@@ -168,12 +187,23 @@ public class MailService : IMailService
                         .Select(task => task.Name).FirstOrDefault(),
                     workflow.StartedAt,
                     workflow.CompletedAt
-                ) { CanTrack = workflow.StartedById == userId },
+                )
+                { CanTrack = workflow.StartedById == userId },
                 IsRead = !m.Recipients.Any(r => r.UserId == userId && r.ReadAt == null),
                 IsSenderArchived = m.SenderId == userId && m.SenderArchivedAt != null,
                 IsRecipientArchived = m.Recipients.Any(r => r.UserId == userId && r.ArchivedAt != null),
             };
-        return await query.SingleOrDefaultAsync();
+        // Keep the authorization predicate and both collections on one SQLite read snapshot.
+        return await query.AsSingleQuery().SingleOrDefaultAsync();
+    }
+
+    internal static IQueryable<Mail> VisibleCorrespondence(AppDbContext context, WorkflowTaskAccess access, Guid userId)
+    {
+        var tasks = access.GetVisibleTasks(userId);
+        return context.Mails.AsNoTracking().Where(mail =>
+            mail.SenderId == userId || (mail.Status == MailStatus.Sent &&
+                (mail.Recipients.Any(recipient => recipient.UserId == userId) ||
+                 tasks.Any(task => task.WorkflowInstance.MailId == mail.Id))));
     }
 
     private async Task<Mail> GetOwnedDraftAsync(Guid mailId, Guid senderId)
@@ -408,7 +438,8 @@ public class MailService : IMailService
                 m.IsRead,
                 m.IsSenderArchived,
                 m.IsRecipientArchived
-            ) { RecipientDisplayNames = m.RecipientNames })
+            )
+        { RecipientDisplayNames = m.RecipientNames })
             .ToList();
 
         return new PagedResult<MailListItemDto>(items, totalCount, page, request.PageSize);
@@ -502,4 +533,24 @@ public class MailService : IMailService
             && r.ReadAt == null
             && r.ArchivedAt == null
         );
+
+    private void AddMailNotifications(Mail mail)
+    {
+        var notifications = mail.Recipients
+            .Select(r => r.UserId)
+            .Distinct()
+            .Where(userId => userId != mail.SenderId)
+            .Select(userId => new Notification
+            {
+                UserId = userId,
+                ActorId = mail.SenderId,
+                Type = NotificationType.MailReceived,
+                MailId = mail.Id,
+                Subject = mail.Subject
+            });
+
+        _notificationService.AddNotifications(
+            notifications);
+    }
+
 }

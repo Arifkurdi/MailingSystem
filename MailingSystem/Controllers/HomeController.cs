@@ -8,6 +8,7 @@ using ViewModel;
 
 namespace MailingSystem.Controllers;
 
+[DevelopmentWorkflow]
 public class HomeController(IMailService mailService, ICurrentUser currentUser, IUserService userService)
     : Controller
 {

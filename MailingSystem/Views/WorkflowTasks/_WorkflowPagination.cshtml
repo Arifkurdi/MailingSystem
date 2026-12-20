@@ -8,7 +8,7 @@
             @if (Model.Page > 1)
             {
                 <a class="pagination-button" asp-action="@Model.Action" asp-route-completed="@Model.Completed"
-                   asp-route-page="@(Model.Page - 1)">
+                   asp-route-filter="@Model.Filter" asp-route-page="@(Model.Page - 1)">
                     <i class="bi fs-6 @(isRtl ? "bi-chevron-right" : "bi-chevron-left")" aria-hidden="true"></i>
                     @Localizer["Previous"]
                 </a>
@@ -17,7 +17,7 @@
             @if (Model.Page < Model.TotalPages)
             {
                 <a class="pagination-button" asp-action="@Model.Action" asp-route-completed="@Model.Completed"
-                   asp-route-page="@(Model.Page + 1)">
+                   asp-route-filter="@Model.Filter" asp-route-page="@(Model.Page + 1)">
                     @Localizer["Next"]
                     <i class="bi fs-6 @(isRtl ? "bi-chevron-left" : "bi-chevron-right")" aria-hidden="true"></i>
                 </a>

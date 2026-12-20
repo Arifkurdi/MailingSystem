@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace MailingSystem.Controllers;
 
 [AutoValidateAntiforgeryToken]
+[DevelopmentWorkflow]
 public class DetailsController(IMailService mailService, ICurrentUser currentUser) : Controller
 {
     [HttpGet]

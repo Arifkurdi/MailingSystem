@@ -21,6 +21,9 @@ public static class SqliteWriteConflict
     internal static bool IsDuplicateWorkflowStart(DbUpdateException error) =>
         IsUniqueInsert<WorkflowInstance>(error);
 
+    internal static bool IsCompetingDelegationInsert(DbUpdateException error) =>
+        IsUniqueInsert<WorkflowTaskDelegation>(error);
+
     public static bool IsCompetingDraftInsert(DbUpdateException error) =>
         IsUniqueInsert<WorkflowVersion>(error) &&
         error.Entries[0].Entity is WorkflowVersion { Status: WorkflowVersionStatus.Draft };

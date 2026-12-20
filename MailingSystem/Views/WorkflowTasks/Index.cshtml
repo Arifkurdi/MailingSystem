@@ -1,19 +1,40 @@
 @using MailingSystem.ViewModel
+@using MailingSystem.Core.Enums
 @model WorkflowTaskPageViewModel
 @{
     ViewData["Title"] = Model.Completed ? "WorkflowCompletedTasks" : "WorkflowPendingTasks";
     ViewData["ActiveWorkflowSection"] = Model.Completed ? "completed" : "pending";
     var tasks = Model.Tasks;
+    var titleIcon = Model.Completed ? "bi-check2-square" : "bi-list-task";
+    var emptyMessage = Model.Completed ? "WorkflowNoCompletedTasks" :
+        Model.Filter == WorkflowTaskFilter.AllVisible ? "WorkflowNoPendingTasks" : "WorkflowNoMatchingTasks";
 }
 
 <section class="workflow-page" aria-labelledby="workflow-task-list-title">
-    <div class="mail-table">
-        <header class="mail-list-toolbar">
-            <h1 id="workflow-task-list-title" class="folder-name">@Localizer[(string)ViewData["Title"]!]</h1>
+    <div class="mail-table task-list">
+        <header class="task-list-header">
+            <span class="task-list-icon" aria-hidden="true"><i class="bi @titleIcon"></i></span>
+            <h1 id="workflow-task-list-title">@Localizer[(string)ViewData["Title"]!]</h1>
         </header>
+        @if (!Model.Completed)
+        {
+            <nav class="task-filters" aria-label="@Localizer["WorkflowTaskFilters"]">
+                @foreach (var filter in Enum.GetValues<WorkflowTaskFilter>())
+                {
+                    var current = filter == Model.Filter;
+                    <a asp-action="Index" asp-route-filter="@filter" data-task-filter="@filter"
+                       class="task-filter" aria-current="@(current ? "page" : null)">
+                        @Localizer[WorkflowTaskLabels.Filter(filter)]
+                    </a>
+                }
+            </nav>
+        }
         @if (tasks.Items.Count == 0)
         {
-            <p class="empty-state mb-0">@Localizer[Model.Completed ? "WorkflowNoCompletedTasks" : "WorkflowNoPendingTasks"]</p>
+            <div class="empty-state task-list-empty">
+                <span class="task-list-icon" aria-hidden="true"><i class="bi bi-inbox"></i></span>
+                <p class="mb-0">@Localizer[emptyMessage]</p>
+            </div>
         }
         else
         {
@@ -29,6 +50,10 @@
                             {
                                 <th scope="col">@Localizer["WorkflowTaskOutcome"]</th>
                             }
+                            else
+                            {
+                                <th scope="col">@Localizer["WorkflowYourAccess"]</th>
+                            }
                             <th scope="col">@Localizer[Model.Completed ? "WorkflowCompletedAt" : "WorkflowCreated"]</th>
                         </tr>
                     </thead>
@@ -37,13 +62,33 @@
                         {
                             var date = task.CompletedAt ?? task.CreatedAt;
                             <tr>
-                                <th scope="row"><a asp-action="Details" asp-route-id="@task.Id" dir="auto">@task.Subject</a></th>
-                                <td dir="auto">@task.TaskName</td>
-                                <td dir="auto">@task.InitiatorName</td>
-                                <td dir="auto">@task.WorkflowName</td>
+                                <th scope="row">
+                                    <a asp-action="Details" asp-route-id="@task.Id"
+                                       asp-route-filter="@(Model.Completed ? null : (WorkflowTaskFilter?)Model.Filter)"
+                                       class="task-subject"><bdi>@task.Subject</bdi></a>
+                                </th>
+                                <td>
+                                    <bdi>@task.TaskName</bdi>
+                                    @if (task.IsDelegated)
+                                    {
+                                        <div class="small text-body-secondary">
+                                            @Localizer["DelegatedTo"] <bdi>@task.DelegatedToName</bdi>
+                                        </div>
+                                        <div class="small text-body-secondary">
+                                            @Localizer["DelegatedBy"] <bdi>@task.DelegatedByName</bdi>
+                                        </div>
+                                    }
+                                </td>
+                                <td><bdi>@task.InitiatorName</bdi></td>
+                                <td><bdi>@task.WorkflowName</bdi></td>
                                 @if (Model.Completed)
                                 {
                                     <td>@Localizer[WorkflowTaskLabels.Outcome(task.Outcome, task.IsDecisionTask)]</td>
+                                }
+                                else
+                                {
+                                    <td>@Localizer[task.CanComplete ? "WorkflowActionRequired" :
+                                        task.CanAssist ? "WorkflowReadOnlyAssistance" : "WorkflowReadOnly"]</td>
                                 }
                                 <td><time datetime="@date.ToString("O")">@date.ToString("g")</time></td>
                             </tr>
@@ -52,7 +97,8 @@
                 </table>
             </div>
             <partial name="_WorkflowPagination" model="@(new WorkflowPaginationViewModel(tasks.Page, tasks.TotalPages,
-                nameof(MailingSystem.Controllers.WorkflowTasksController.Index), Model.Completed ? true : null))" />
+                nameof(MailingSystem.Controllers.WorkflowTasksController.Index), Model.Completed ? true : null,
+                Model.Completed ? null : Model.Filter))" />
         }
     </div>
 </section>

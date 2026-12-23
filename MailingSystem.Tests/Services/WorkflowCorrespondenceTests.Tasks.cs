@@ -5,9 +5,11 @@ using MailingSystem.Core.DTOs;
 using MailingSystem.Core.Entities;
 using MailingSystem.Core.Enums;
 using MailingSystem.Core.Interfaces;
-using MailingSystem.Infrastructure.Data;
+using MailingSystem.Infrastructure.Persistence;
+using MailingSystem.Infrastructure.Persistence.Repositories;
 using MailingSystem.Infrastructure.Services;
 using MailingSystem.Infrastructure.Workflows;
+using MailingSystem.Infrastructure.Workflows.Execution;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -55,24 +57,34 @@ public partial class WorkflowCorrespondenceTests
     {
         var departmentMailId = await SendAsync(Message(_version));
         await using var db = OpenContext();
-        var departmentInstance = await db.WorkflowInstances.SingleAsync(instance => instance.MailId == departmentMailId);
+        var departmentInstance = await db.WorkflowInstances.SingleAsync(instance =>
+            instance.MailId == departmentMailId
+        );
         var queries = TaskService(db);
         var departmentTracking = Assert.IsType<WorkflowRequesterTrackingDto>(
-            await queries.GetRequesterTrackingAsync(departmentInstance.Id, _sender));
+            await queries.GetRequesterTrackingAsync(departmentInstance.Id, _sender)
+        );
         Assert.Null(departmentTracking.ActionTaskId);
-        Assert.Contains(departmentTracking.Activity, entry => entry.Type == WorkflowEventType.TaskCreated);
+        Assert.Contains(departmentTracking.Activity, entry =>
+            entry.Type == WorkflowEventType.TaskCreated
+        );
 
         var version = NewVersion("Self review", xml: BpmnTestDiagrams.Sequential(_sender));
         db.WorkflowVersions.Add(version);
         await db.SaveChangesAsync();
         var ownMailId = await SendAsync(Message(version.Id));
         var task = Assert.Single((await queries.GetPendingTasksAsync(_sender)).Items);
-        var details = Assert.IsType<WorkflowTaskDetailsDto>(await queries.GetTaskAsync(task.Id, _sender));
+        var details = Assert.IsType<WorkflowTaskDetailsDto>(
+            await queries.GetTaskAsync(task.Id, _sender)
+        );
         var selfTracking = Assert.IsType<WorkflowRequesterTrackingDto>(
-            await queries.GetRequesterTrackingAsync(task.InstanceId, _sender));
+            await queries.GetRequesterTrackingAsync(task.InstanceId, _sender)
+        );
         Assert.Equal(task.Id, selfTracking.ActionTaskId);
 
-        var current = await db.WorkflowInstances.SingleAsync(instance => instance.MailId == ownMailId);
+        var current = await db.WorkflowInstances.SingleAsync(instance =>
+            instance.MailId == ownMailId
+        );
         current.CurrentNodeId = "unexpected-node";
         departmentInstance.CurrentNodeId = "unexpected-node";
         await db.SaveChangesAsync();
@@ -81,12 +93,19 @@ public partial class WorkflowCorrespondenceTests
         Assert.Null(await queries.GetTaskAsync(task.Id, _sender));
         Assert.Null(await MailService(db).GetByIdAsync(departmentMailId, _hr));
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            new WorkflowEngine(db, Parser()).CompleteTaskAsync(task.Id, _sender,
-                new(WorkflowTaskOutcome.Approved, null, details.Version)));
+            new WorkflowEngine(db, Parser()).CompleteTaskAsync(
+                task.Id,
+                _sender,
+                new(WorkflowTaskOutcome.Approved, null, details.Version)
+            )
+        );
         var misaligned = Assert.IsType<WorkflowRequesterTrackingDto>(
-            await queries.GetRequesterTrackingAsync(task.InstanceId, _sender));
+            await queries.GetRequesterTrackingAsync(task.InstanceId, _sender)
+        );
         Assert.Null(misaligned.ActionTaskId);
-        Assert.DoesNotContain(misaligned.Activity, entry => entry.Type == WorkflowEventType.TaskCreated);
+        Assert.DoesNotContain(misaligned.Activity, entry =>
+            entry.Type == WorkflowEventType.TaskCreated
+        );
     }
 
     [Fact]
@@ -96,15 +115,25 @@ public partial class WorkflowCorrespondenceTests
         await using var db = OpenContext();
         var queries = TaskService(db);
         var pending = Assert.Single((await queries.GetPendingTasksAsync(_hr)).Items);
-        Assert.Equal(pending.Id, Assert.Single((await queries.GetPendingTasksAsync(_otherHr)).Items).Id);
+        Assert.Equal(
+            pending.Id,
+            Assert.Single((await queries.GetPendingTasksAsync(_otherHr)).Items).Id
+        );
         Assert.Equal(1, await queries.GetPendingCountAsync(_hr));
         Assert.Equal(0, await queries.GetPendingCountAsync(_sender));
         Assert.Equal(0, await queries.GetPendingCountAsync(_it));
         Assert.Null(await queries.GetTaskAsync(pending.Id, _sender));
         Assert.Null(await queries.GetTaskAsync(pending.Id, _unrelated));
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => queries.GetPendingTasksAsync(_inactiveHr));
-        var details = Assert.IsType<WorkflowTaskDetailsDto>(await queries.GetTaskAsync(pending.Id, _hr));
-        Assert.Equal([WorkflowTaskOutcome.Approved, WorkflowTaskOutcome.Rejected], details.AllowedOutcomes);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            queries.GetPendingTasksAsync(_inactiveHr)
+        );
+        var details = Assert.IsType<WorkflowTaskDetailsDto>(
+            await queries.GetTaskAsync(pending.Id, _hr)
+        );
+        Assert.Equal(
+            [WorkflowTaskOutcome.Approved, WorkflowTaskOutcome.Rejected],
+            details.AllowedOutcomes
+        );
         Assert.Equal("<p>Please review.</p>", details.Mail.Body);
         Assert.False(details.Mail.Workflow!.CanTrack);
 
@@ -124,7 +153,9 @@ public partial class WorkflowCorrespondenceTests
         var completed = Assert.Single((await queries.GetCompletedTasksAsync(_hr)).Items);
         Assert.Equal(pending.Id, completed.Id);
         Assert.True(completed.IsDecisionTask);
-        var completedDetails = Assert.IsType<WorkflowTaskDetailsDto>(await queries.GetTaskAsync(pending.Id, _hr));
+        var completedDetails = Assert.IsType<WorkflowTaskDetailsDto>(
+            await queries.GetTaskAsync(pending.Id, _hr)
+        );
         Assert.Empty(completedDetails.AllowedOutcomes);
         Assert.NotEqual(details.Version, completedDetails.Version);
         Assert.NotNull(completedDetails.CompletedByName);
@@ -148,14 +179,21 @@ public partial class WorkflowCorrespondenceTests
         Assert.Equal(3, await queries.GetPendingCountAsync(_hr));
         Assert.Equal(2, last.Page);
         Assert.Single(last.Items);
-        Assert.Empty(first.Items.Select(task => task.Id).Intersect(last.Items.Select(task => task.Id)));
+        Assert.Empty(
+            first.Items.Select(task => task.Id).Intersect(last.Items.Select(task => task.Id))
+        );
         Assert.Equal(first.Items, (await queries.GetPendingTasksAsync(_hr, pageSize: 2)).Items);
         await Assert.ThrowsAsync<ValidationException>(() => queries.GetPendingTasksAsync(_hr, 0));
-        await Assert.ThrowsAsync<ValidationException>(() => queries.GetCompletedTasksAsync(_hr, pageSize: 101));
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            queries.GetCompletedTasksAsync(_hr, pageSize: 101)
+        );
 
         var requests = await queries.GetMyRequestsAsync(_sender, pageSize: 2);
         var lastRequest = await queries.GetMyRequestsAsync(_sender, page: 2, pageSize: 2);
-        Assert.Equal(mails.Order(), requests.Items.Concat(lastRequest.Items).Select(request => request.MailId).Order());
+        Assert.Equal(
+            mails.Order(),
+            requests.Items.Concat(lastRequest.Items).Select(request => request.MailId).Order()
+        );
         Assert.All(requests.Items, request => Assert.Equal("HR Approval", request.CurrentTaskName));
         commands.Clear();
         var empty = await queries.GetMyRequestsAsync(_hr, page: 3, pageSize: 2);
@@ -183,18 +221,35 @@ public partial class WorkflowCorrespondenceTests
         var pending = Assert.Single((await queries.GetPendingTasksAsync(_hr)).Items);
         Assert.Equal(0, await queries.GetPendingCountAsync(_otherHr));
         Assert.Null(await queries.GetTaskAsync(pending.Id, _otherHr));
-        var details = Assert.IsType<WorkflowTaskDetailsDto>(await queries.GetTaskAsync(pending.Id, _hr));
+        var details = Assert.IsType<WorkflowTaskDetailsDto>(
+            await queries.GetTaskAsync(pending.Id, _hr)
+        );
         Assert.Equal([WorkflowTaskOutcome.Approved], details.AllowedOutcomes);
 
-        var api = new WorkflowTasksApiController(queries, new WorkflowEngine(db, Parser()), new TaskActor(_hr));
-        var invalid = Assert.IsType<ObjectResult>(await api.Complete(pending.Id, new(WorkflowTaskOutcome.Rejected, null, details.Version)));
+        var api = new WorkflowTasksApiController(
+            queries,
+            new WorkflowEngine(db, Parser()),
+            new TaskActor(_hr)
+        );
+        var invalid = Assert.IsType<ObjectResult>(
+            await api.Complete(pending.Id, new(WorkflowTaskOutcome.Rejected, null, details.Version))
+        );
         Assert.Equal(400, invalid.StatusCode);
-        Assert.IsType<OkObjectResult>(await api.Complete(pending.Id, new(WorkflowTaskOutcome.Approved, "Reviewed", details.Version)));
+        Assert.IsType<OkObjectResult>(
+            await api.Complete(
+                pending.Id,
+                new(WorkflowTaskOutcome.Approved, "Reviewed", details.Version)
+            )
+        );
         var completed = Assert.Single((await queries.GetCompletedTasksAsync(_hr)).Items);
         Assert.False(completed.IsDecisionTask);
         Assert.Equal("Reviewed", (await queries.GetTaskAsync(pending.Id, _hr))?.Comment);
-        var tracking = Assert.IsType<WorkflowTrackingDto>(await queries.GetTrackingAsync(pending.InstanceId, _sender));
-        var completion = Assert.Single(tracking.History, entry => entry.EventType == WorkflowEventType.TaskCompleted);
+        var tracking = Assert.IsType<WorkflowTrackingDto>(
+            await queries.GetTrackingAsync(pending.InstanceId, _sender)
+        );
+        var completion = Assert.Single(tracking.History, entry =>
+            entry.EventType == WorkflowEventType.TaskCompleted
+        );
         Assert.False(completion.IsDecisionTask);
         Assert.Equal("Reviewed", completion.Comment);
         Assert.Equal(WorkflowTaskOutcome.Approved, completion.Outcome);
@@ -207,26 +262,39 @@ public partial class WorkflowCorrespondenceTests
         await CompletePendingTaskAsync(_hr);
         await CompletePendingTaskAsync(_it, WorkflowTaskOutcome.Rejected, "Missing handover.");
         await using var db = OpenContext();
-        var terminal = await db.WorkflowHistory.SingleAsync(entry => entry.EventType == WorkflowEventType.InstanceRejected);
+        var terminal = await db.WorkflowHistory.SingleAsync(entry =>
+            entry.EventType == WorkflowEventType.InstanceRejected
+        );
         var decision = await db.WorkflowHistory.SingleAsync(entry =>
-            entry.EventType == WorkflowEventType.TaskCompleted && entry.PerformedById == _it);
+            entry.EventType == WorkflowEventType.TaskCompleted && entry.PerformedById == _it
+        );
         var priorApproval = await db.WorkflowHistory.SingleAsync(entry =>
-            entry.EventType == WorkflowEventType.TaskCompleted && entry.PerformedById == _hr);
+            entry.EventType == WorkflowEventType.TaskCompleted && entry.PerformedById == _hr
+        );
         terminal.CreatedAt = decision.CreatedAt;
         priorApproval.CreatedAt = decision.CreatedAt.AddSeconds(-1);
         var version = await db.WorkflowVersions.SingleAsync();
         version.Status = WorkflowVersionStatus.Superseded;
         await db.SaveChangesAsync();
-        db.WorkflowVersions.Add(new WorkflowVersion
-        {
-            WorkflowDefinitionId = version.WorkflowDefinitionId, VersionNumber = 2, CreatedById = _sender,
-            Status = WorkflowVersionStatus.Published, BpmnXml = BpmnTestDiagrams.Sequential(_hr),
-        });
+        db.WorkflowVersions.Add(
+            new WorkflowVersion
+            {
+                WorkflowDefinitionId = version.WorkflowDefinitionId,
+                VersionNumber = 2,
+                CreatedById = _sender,
+                Status = WorkflowVersionStatus.Published,
+                BpmnXml = BpmnTestDiagrams.Sequential(_hr),
+            }
+        );
         await db.SaveChangesAsync();
-        var summary = Assert.IsType<WorkflowSummaryDto>((await MailService(db).GetByIdAsync(mailId, _sender))?.Workflow);
+        var summary = Assert.IsType<WorkflowSummaryDto>(
+            (await MailService(db).GetByIdAsync(mailId, _sender))?.Workflow
+        );
         Assert.True(summary.CanTrack);
         var queries = TaskService(db);
-        var tracking = Assert.IsType<WorkflowTrackingDto>(await queries.GetTrackingAsync(summary.InstanceId, _sender));
+        var tracking = Assert.IsType<WorkflowTrackingDto>(
+            await queries.GetTrackingAsync(summary.InstanceId, _sender)
+        );
         Assert.Equal(1, tracking.VersionNumber);
         Assert.Equal(ResignationXml, tracking.BpmnXml);
         Assert.Equal(WorkflowInstanceStatus.Rejected, tracking.Status);
@@ -235,22 +303,41 @@ public partial class WorkflowCorrespondenceTests
         Assert.DoesNotContain("ITAccept", tracking.TraversedFlowIds);
         Assert.DoesNotContain("FinanceApproval", tracking.VisitedNodeIds);
         Assert.Equal(new[] { "HRApproval", "ITApproval" }, tracking.CompletedTaskNodeIds);
-        Assert.Contains(tracking.History, entry => entry.Outcome == WorkflowTaskOutcome.Rejected &&
-            entry.TaskName == "IT Approval" && entry.PerformedByName is not null);
-        Assert.Equal(new[] { decision.Id, terminal.Id }.Order(), tracking.History
-            .Where(entry => entry.Id == decision.Id || entry.Id == terminal.Id).Select(entry => entry.Id));
-        var requester = Assert.IsType<WorkflowRequesterTrackingDto>(await queries.GetRequesterTrackingAsync(summary.InstanceId, _sender));
+        Assert.Contains(tracking.History, entry =>
+            entry.Outcome == WorkflowTaskOutcome.Rejected
+            && entry.TaskName == "IT Approval"
+            && entry.PerformedByName is not null
+        );
+        Assert.Equal(
+            new[] { decision.Id, terminal.Id }.Order(),
+            tracking
+                .History.Where(entry => entry.Id == decision.Id || entry.Id == terminal.Id)
+                .Select(entry => entry.Id)
+        );
+        var requester = Assert.IsType<WorkflowRequesterTrackingDto>(
+            await queries.GetRequesterTrackingAsync(summary.InstanceId, _sender)
+        );
         Assert.Equal("Resignation request", requester.Title);
         Assert.Equal(WorkflowInstanceStatus.Rejected, requester.Status);
         Assert.Null(requester.ActionTaskId);
         Assert.Equal("Missing handover.", requester.DecisionReason);
         Assert.Equal(WorkflowEventType.InstanceRejected, requester.Activity[0].Type);
-        Assert.Single(requester.Activity, entry => entry.Type == WorkflowEventType.InstanceRejected || entry.Outcome == WorkflowTaskOutcome.Rejected);
-        Assert.DoesNotContain(requester.Activity, entry => entry.TaskName == "Finance Approval" ||
-            entry.Type is WorkflowEventType.NodeEntered or WorkflowEventType.TransitionTaken or WorkflowEventType.TaskCreated);
+        Assert.Single(requester.Activity, entry =>
+            entry.Type == WorkflowEventType.InstanceRejected
+            || entry.Outcome == WorkflowTaskOutcome.Rejected
+        );
+        Assert.DoesNotContain(requester.Activity, entry =>
+            entry.TaskName == "Finance Approval"
+            || entry.Type
+                is WorkflowEventType.NodeEntered
+                    or WorkflowEventType.TransitionTaken
+                    or WorkflowEventType.TaskCreated
+        );
         foreach (var employee in new[] { _hr, _it, _unrelated })
             Assert.Null(await queries.GetRequesterTrackingAsync(summary.InstanceId, employee));
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => queries.GetTrackingAsync(summary.InstanceId, _inactiveHr));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            queries.GetTrackingAsync(summary.InstanceId, _inactiveHr)
+        );
     }
 
     [Fact]
@@ -260,7 +347,9 @@ public partial class WorkflowCorrespondenceTests
         await using var db = OpenContext();
         var queries = TaskService(db);
         var task = Assert.Single((await queries.GetPendingTasksAsync(_hr)).Items);
-        var details = Assert.IsType<WorkflowTaskDetailsDto>(await queries.GetTaskAsync(task.Id, _hr));
+        var details = Assert.IsType<WorkflowTaskDetailsDto>(
+            await queries.GetTaskAsync(task.Id, _hr)
+        );
         var initiator = new WorkflowTasksController(queries, new TaskActor(_sender));
         Assert.IsType<NotFoundResult>(await initiator.Details(task.Id));
         Assert.IsType<ViewResult>(await initiator.Tracking(task.InstanceId));
@@ -268,15 +357,31 @@ public partial class WorkflowCorrespondenceTests
         Assert.IsType<ViewResult>(await approver.Details(task.Id));
         Assert.IsType<NotFoundResult>(await approver.Tracking(task.InstanceId));
         var inactive = new WorkflowTasksController(queries, new TaskActor(_inactiveHr));
-        Assert.Equal(403, Assert.IsType<StatusCodeResult>(await inactive.Details(task.Id)).StatusCode);
+        Assert.Equal(
+            403,
+            Assert.IsType<StatusCodeResult>(await inactive.Details(task.Id)).StatusCode
+        );
 
         var engine = new WorkflowEngine(db, Parser());
         var dto = new CompleteWorkflowTaskDto(WorkflowTaskOutcome.Approved, null, details.Version);
         var denied = new WorkflowTasksApiController(queries, engine, new TaskActor(_unrelated));
-        Assert.Equal(403, Assert.IsType<ObjectResult>(await denied.Complete(task.Id, dto)).StatusCode);
+        Assert.Equal(
+            403,
+            Assert.IsType<ObjectResult>(await denied.Complete(task.Id, dto)).StatusCode
+        );
         var api = new WorkflowTasksApiController(queries, engine, new TaskActor(_hr));
-        Assert.Equal(404, Assert.IsType<ObjectResult>(await api.Complete(Guid.NewGuid(), dto)).StatusCode);
-        Assert.Equal(409, Assert.IsType<ObjectResult>(await api.Complete(task.Id, dto with { Version = Guid.NewGuid() })).StatusCode);
+        Assert.Equal(
+            404,
+            Assert.IsType<ObjectResult>(await api.Complete(Guid.NewGuid(), dto)).StatusCode
+        );
+        Assert.Equal(
+            409,
+            Assert
+                .IsType<ObjectResult>(
+                    await api.Complete(task.Id, dto with { Version = Guid.NewGuid() })
+                )
+                .StatusCode
+        );
         Assert.IsType<OkObjectResult>(await api.Complete(task.Id, dto));
         Assert.Equal(409, Assert.IsType<ObjectResult>(await api.Complete(task.Id, dto)).StatusCode);
     }
@@ -291,29 +396,61 @@ public partial class WorkflowCorrespondenceTests
         await db.SaveChangesAsync();
         var queries = TaskService(db);
         var pending = Assert.Single((await queries.GetPendingTasksAsync(_hr)).Items);
-        var details = Assert.IsType<WorkflowTaskDetailsDto>(await queries.GetTaskAsync(pending.Id, _hr));
-        var api = new WorkflowTasksApiController(queries, new WorkflowEngine(db, Parser()), new TaskActor(_hr));
+        var details = Assert.IsType<WorkflowTaskDetailsDto>(
+            await queries.GetTaskAsync(pending.Id, _hr)
+        );
+        var api = new WorkflowTasksApiController(
+            queries,
+            new WorkflowEngine(db, Parser()),
+            new TaskActor(_hr)
+        );
 
-        var failed = await api.Complete(pending.Id, new(WorkflowTaskOutcome.Approved, "Reviewed", details.Version));
+        var failed = await api.Complete(
+            pending.Id,
+            new(WorkflowTaskOutcome.Approved, "Reviewed", details.Version)
+        );
 
         Assert.Equal(400, Assert.IsType<ObjectResult>(failed).StatusCode);
         await using var verify = OpenContext();
-        var stillPending = Assert.IsType<WorkflowTaskDetailsDto>(await TaskService(verify).GetTaskAsync(pending.Id, _hr));
+        var stillPending = Assert.IsType<WorkflowTaskDetailsDto>(
+            await TaskService(verify).GetTaskAsync(pending.Id, _hr)
+        );
         Assert.Equal(details.Version, stillPending.Version);
         Assert.Equal(WorkflowTaskStatus.Pending, stillPending.Task.Status);
-        Assert.False(await verify.WorkflowHistory.AnyAsync(entry => entry.EventType == WorkflowEventType.TaskCompleted));
+        Assert.False(
+            await verify.WorkflowHistory.AnyAsync(entry =>
+                entry.EventType == WorkflowEventType.TaskCompleted
+            )
+        );
     }
 
     [Fact]
     public void CompleteRequestRequiresAnExplicitOutcomeAndVersion()
     {
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<CompleteWorkflowTaskDto>(
-            """{"version":"bf47900d-b108-463f-996f-83ad1b0f399d"}""", JsonSerializerOptions.Web));
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<CompleteWorkflowTaskDto>(
-            """{"outcome":0}""", JsonSerializerOptions.Web));
+        Assert.Throws<JsonException>(() =>
+            JsonSerializer.Deserialize<CompleteWorkflowTaskDto>(
+                """{"version":"bf47900d-b108-463f-996f-83ad1b0f399d"}""",
+                JsonSerializerOptions.Web
+            )
+        );
+        Assert.Throws<JsonException>(() =>
+            JsonSerializer.Deserialize<CompleteWorkflowTaskDto>(
+                """{"outcome":0}""",
+                JsonSerializerOptions.Web
+            )
+        );
     }
 
-    private static WorkflowTaskService TaskService(AppDbContext db) => new(db, Parser(), MailService(db));
+    private static WorkflowTaskService TaskService(AppDbContext db) =>
+        new(
+            new WorkflowTaskRepository(
+                db,
+                Parser(),
+                MailService(db),
+                new UserRepository(db),
+                new WorkflowTaskAccess(db)
+            )
+        );
 
     private sealed record TaskActor(Guid UserId) : ICurrentUser;
 }

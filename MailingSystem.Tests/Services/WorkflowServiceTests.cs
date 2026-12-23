@@ -3,9 +3,12 @@ using MailingSystem.Core.Constants;
 using MailingSystem.Core.DTOs;
 using MailingSystem.Core.Entities;
 using MailingSystem.Core.Enums;
-using MailingSystem.Infrastructure.Data;
+using MailingSystem.Infrastructure.Persistence;
+using MailingSystem.Infrastructure.Persistence.Repositories;
 using MailingSystem.Infrastructure.Services;
 using MailingSystem.Infrastructure.Workflows;
+using MailingSystem.Infrastructure.Workflows.Parsing;
+using MailingSystem.Infrastructure.Workflows.Validation;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -14,8 +17,13 @@ namespace MailingSystem.Tests.Services;
 
 public class WorkflowServiceTests : IAsyncLifetime
 {
-    private static readonly string UnfinishedXml = BpmnTestDiagrams.Process("""<startEvent id="start" />""");
-    private readonly string _directory = Path.Combine(Path.GetTempPath(), $"workflow-tests-{Guid.NewGuid():N}");
+    private static readonly string UnfinishedXml = BpmnTestDiagrams.Process(
+        """<startEvent id="start" />"""
+    );
+    private readonly string _directory = Path.Combine(
+        Path.GetTempPath(),
+        $"workflow-tests-{Guid.NewGuid():N}"
+    );
     private readonly Guid _userId = Guid.NewGuid();
     private readonly Guid _departmentId = Guid.NewGuid();
     private string ValidXml => BpmnTestDiagrams.Sequential(_userId);
@@ -25,18 +33,26 @@ public class WorkflowServiceTests : IAsyncLifetime
         Directory.CreateDirectory(_directory);
         await using var db = OpenContext();
         await db.Database.MigrateAsync();
-        db.Users.Add(new User
-        {
-            Id = _userId,
-            FullName = "Test employee",
-            Email = "workflow@example.test",
-            OrganizationalUnit = new OrganizationalUnit { Id = _departmentId, Name = "Workflow testing" },
-        });
-        db.UserRoles.Add(new UserRole
-        {
-            UserId = _userId,
-            Role = new Role { Name = "Manager", Code = RoleCodes.Manager },
-        });
+        db.Users.Add(
+            new User
+            {
+                Id = _userId,
+                FullName = "Test employee",
+                Email = "workflow@example.test",
+                OrganizationalUnit = new OrganizationalUnit
+                {
+                    Id = _departmentId,
+                    Name = "Workflow testing",
+                },
+            }
+        );
+        db.UserRoles.Add(
+            new UserRole
+            {
+                UserId = _userId,
+                Role = new Role { Name = "Manager", Code = RoleCodes.Manager },
+            }
+        );
         await db.SaveChangesAsync();
     }
 
@@ -93,7 +109,8 @@ public class WorkflowServiceTests : IAsyncLifetime
         var employee = specificEmployee ? $" assignedUser=\"{_userId}\"" : "";
         var xml = ValidXml.Replace(
             $"assignmentType=\"user\" assignedUser=\"{_userId}\"",
-            $"assignmentType=\"role\" assignedDepartment=\"{_departmentId}\" assignedRole=\"{role.Id}\"{employee}");
+            $"assignmentType=\"role\" assignedDepartment=\"{_departmentId}\" assignedRole=\"{role.Id}\"{employee}"
+        );
         Assert.NotEqual(ValidXml, xml);
 
         await using var db = OpenContext();
@@ -108,7 +125,10 @@ public class WorkflowServiceTests : IAsyncLifetime
         Assert.True((await service.PublishAsync(draft.Id, token)).IsValid);
         Assert.Equal(WorkflowVersionStatus.Published, (await ReadVersionAsync(draft.Id)).Status);
         Assert.Equal(xml, (await ReadVersionAsync(draft.Id)).BpmnXml);
-        Assert.Equal(WorkflowVersionStatus.Superseded, (await ReadVersionAsync(published.Id)).Status);
+        Assert.Equal(
+            WorkflowVersionStatus.Superseded,
+            (await ReadVersionAsync(published.Id)).Status
+        );
     }
 
     [Theory]
@@ -120,7 +140,8 @@ public class WorkflowServiceTests : IAsyncLifetime
         await using var db = OpenContext();
 
         await Assert.ThrowsAsync<ValidationException>(() =>
-            Service(db).SaveDraftAsync(version.Id, new(UnfinishedXml, version.Version)));
+            Service(db).SaveDraftAsync(version.Id, new(UnfinishedXml, version.Version))
+        );
 
         Assert.Equal(version, await ReadVersionAsync(version.Id));
     }
@@ -134,10 +155,12 @@ public class WorkflowServiceTests : IAsyncLifetime
         var secondService = Service(secondRequest);
         var stale = await secondService.GetVersionAsync(draft.Id);
         Assert.NotNull(stale);
-        var token = await Service(firstRequest).SaveDraftAsync(draft.Id, new(ValidXml, draft.Version));
+        var token = await Service(firstRequest)
+            .SaveDraftAsync(draft.Id, new(ValidXml, draft.Version));
 
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() =>
-            secondService.SaveDraftAsync(draft.Id, new(UnfinishedXml, stale.Version)));
+            secondService.SaveDraftAsync(draft.Id, new(UnfinishedXml, stale.Version))
+        );
 
         var stored = await ReadVersionAsync(draft.Id);
         Assert.Equal(token, stored.Version);
@@ -151,9 +174,13 @@ public class WorkflowServiceTests : IAsyncLifetime
         await using var db = OpenContext();
 
         await Assert.ThrowsAsync<ValidationException>(() =>
-            Service(db).CreateVersionAsync(draft.WorkflowDefinitionId, _userId));
+            Service(db).CreateVersionAsync(draft.WorkflowDefinitionId, _userId)
+        );
 
-        Assert.Equal(draft.Id, Assert.Single(await ReadVersionsAsync(draft.WorkflowDefinitionId)).Id);
+        Assert.Equal(
+            draft.Id,
+            Assert.Single(await ReadVersionsAsync(draft.WorkflowDefinitionId)).Id
+        );
     }
 
     [Fact]
@@ -164,18 +191,25 @@ public class WorkflowServiceTests : IAsyncLifetime
 
         var result = await Service(db).PublishAsync(draft.Id, draft.Version);
 
-        Assert.Contains(new WorkflowValidationError("At least one end event is required."), result.Errors);
+        Assert.Contains(
+            new WorkflowValidationError("At least one end event is required."),
+            result.Errors
+        );
         Assert.Equal(draft, await ReadVersionAsync(draft.Id));
     }
 
     [Theory]
     [InlineData("", "requires a valid user ID")]
     [InlineData("role", "requires a valid department ID")]
-    public async Task Publish_RejectsStructurallyValidDraftWithInvalidAssignment(string assignment, string expected)
+    public async Task Publish_RejectsStructurallyValidDraftWithInvalidAssignment(
+        string assignment,
+        string expected
+    )
     {
-        var xml = assignment == ""
-            ? ValidXml.Replace(_userId.ToString(), "")
-            : ValidXml.Replace("assignmentType=\"user\"", $"assignmentType=\"{assignment}\"");
+        var xml =
+            assignment == ""
+                ? ValidXml.Replace(_userId.ToString(), "")
+                : ValidXml.Replace("assignmentType=\"user\"", $"assignmentType=\"{assignment}\"");
         var draft = await CreateWorkflowAsync(xml);
         await using var db = OpenContext();
 
@@ -198,9 +232,14 @@ public class WorkflowServiceTests : IAsyncLifetime
         var service = Service(db);
 
         var validation = await service.ValidateAsync(draft.Id);
-        Assert.Equal(new("User task review is assigned to a missing or inactive user.", "review"),
-            Assert.Single(validation.Errors));
-        Assert.Equal(validation.Errors, (await service.PublishAsync(draft.Id, draft.Version)).Errors);
+        Assert.Equal(
+            new("User task review is assigned to a missing or inactive user.", "review"),
+            Assert.Single(validation.Errors)
+        );
+        Assert.Equal(
+            validation.Errors,
+            (await service.PublishAsync(draft.Id, draft.Version)).Errors
+        );
         await service.SaveDraftAsync(draft.Id, new(ValidXml, draft.Version));
         Assert.True((await service.ValidateAsync(draft.Id)).IsValid);
         Assert.Equal(WorkflowVersionStatus.Draft, (await ReadVersionAsync(draft.Id)).Status);
@@ -238,7 +277,9 @@ public class WorkflowServiceTests : IAsyncLifetime
         var stored = await ReadVersionAsync(draft.Id);
         Assert.Equal(WorkflowVersionStatus.Published, stored.Status);
         Assert.NotEqual(draft.Version, stored.Version);
-        Assert.NotNull(Assert.Single(await ReadVersionsAsync(draft.WorkflowDefinitionId)).PublishedAt);
+        Assert.NotNull(
+            Assert.Single(await ReadVersionsAsync(draft.WorkflowDefinitionId)).PublishedAt
+        );
     }
 
     [Fact]
@@ -251,9 +292,19 @@ public class WorkflowServiceTests : IAsyncLifetime
         await Service(db).PublishAsync(draft.Id, draft.Version);
 
         var versions = await ReadVersionsAsync(first.WorkflowDefinitionId);
-        Assert.Collection(versions,
-            version => Assert.Equal((draft.Id, WorkflowVersionStatus.Published), (version.Id, version.Status)),
-            version => Assert.Equal((first.Id, WorkflowVersionStatus.Superseded), (version.Id, version.Status)));
+        Assert.Collection(
+            versions,
+            version =>
+                Assert.Equal(
+                    (draft.Id, WorkflowVersionStatus.Published),
+                    (version.Id, version.Status)
+                ),
+            version =>
+                Assert.Equal(
+                    (first.Id, WorkflowVersionStatus.Superseded),
+                    (version.Id, version.Status)
+                )
+        );
         Assert.Equal(first.BpmnXml, (await ReadVersionAsync(first.Id)).BpmnXml);
     }
 
@@ -263,15 +314,19 @@ public class WorkflowServiceTests : IAsyncLifetime
         var first = await CreateWorkflowAsync(ValidXml, WorkflowVersionStatus.Published);
         var draft = await CreateNextVersionAsync(first.WorkflowDefinitionId);
         await using var db = OpenContext();
-        await db.Database.ExecuteSqlRawAsync("""
+        await db.Database.ExecuteSqlRawAsync(
+            """
             CREATE TRIGGER reject_publish BEFORE UPDATE OF Status ON WorkflowVersions
             WHEN NEW.Status = 1
             BEGIN
                 SELECT RAISE(ABORT, 'test publish failure');
             END;
-            """);
+            """
+        );
 
-        var error = await Assert.ThrowsAsync<DbUpdateException>(() => Service(db).PublishAsync(draft.Id, draft.Version));
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() =>
+            Service(db).PublishAsync(draft.Id, draft.Version)
+        );
 
         Assert.Contains("test publish failure", error.InnerException?.Message);
         Assert.Equal(first, await ReadVersionAsync(first.Id));
@@ -309,7 +364,9 @@ public class WorkflowServiceTests : IAsyncLifetime
         Assert.Equal("review", error.ElementId);
         Assert.Contains("no active manager", error.Message);
         var explicitSecretary = draft.BpmnXml.Replace(
-            "assignmentType=\"department\"", $"assignmentType=\"role\" assignedRole=\"{secretary.Id}\"");
+            "assignmentType=\"department\"",
+            $"assignmentType=\"role\" assignedRole=\"{secretary.Id}\""
+        );
         var token = await service.SaveDraftAsync(draft.Id, new(explicitSecretary, draft.Version));
         Assert.True((await service.PublishAsync(draft.Id, token)).IsValid);
     }
@@ -323,7 +380,12 @@ public class WorkflowServiceTests : IAsyncLifetime
     public async Task Publish_RejectsUnavailableRoleAssignments(string scenario, string diagnostic)
     {
         await using var db = OpenContext();
-        var role = new Role { Name = "Auditor", Code = "AUDITOR", IsActive = scenario != "inactive role" };
+        var role = new Role
+        {
+            Name = "Auditor",
+            Code = "AUDITOR",
+            IsActive = scenario != "inactive role",
+        };
         if (scenario != "missing role")
             db.Roles.Add(role);
         if (scenario == "wrong department")
@@ -336,9 +398,14 @@ public class WorkflowServiceTests : IAsyncLifetime
         }
         await db.SaveChangesAsync();
 
-        var specific = scenario is "missing membership" or "wrong department" ? $" assignedUser=\"{_userId}\"" : "";
-        var xml = ConditionalXml().Replace(
-            "assignmentType=\"department\"", $"assignmentType=\"role\" assignedRole=\"{role.Id}\"{specific}");
+        var specific = scenario is "missing membership" or "wrong department"
+            ? $" assignedUser=\"{_userId}\""
+            : "";
+        var xml = ConditionalXml()
+            .Replace(
+                "assignmentType=\"department\"",
+                $"assignmentType=\"role\" assignedRole=\"{role.Id}\"{specific}"
+            );
         var draft = await CreateWorkflowAsync(xml);
         var result = await Service(db).PublishAsync(draft.Id, draft.Version);
         var error = Assert.Single(result.Errors);
@@ -375,10 +442,14 @@ public class WorkflowServiceTests : IAsyncLifetime
     [Theory]
     [InlineData("not JSON", "contains invalid JSON")]
     [InlineData("""{"combine":"xor","rules":[]}""", "requires AND and exactly one rule")]
-    [InlineData("""{"combine":"and","rules":[{"field":"amount","operator":"greaterThan","value":100}]}""",
-        "must compare the task decision using equals")]
-    [InlineData("""{"combine":"and","rules":[{"field":"decision","operator":"equals","value":true}]}""",
-        "requires an approved or rejected decision")]
+    [InlineData(
+        """{"combine":"and","rules":[{"field":"amount","operator":"greaterThan","value":100}]}""",
+        "must compare the task decision using equals"
+    )]
+    [InlineData(
+        """{"combine":"and","rules":[{"field":"decision","operator":"equals","value":true}]}""",
+        "requires an approved or rejected decision"
+    )]
     public async Task Publish_RejectsInvalidGatewayCondition(string condition, string expected)
     {
         var draft = await CreateWorkflowAsync(ConditionalXml(condition));
@@ -403,8 +474,10 @@ public class WorkflowServiceTests : IAsyncLifetime
         var service = Service(db);
 
         var result = await service.ValidateAsync(draft.Id);
-        Assert.Equal(new("User task review is assigned to a missing department.", "review"),
-            Assert.Single(result.Errors));
+        Assert.Equal(
+            new("User task review is assigned to a missing department.", "review"),
+            Assert.Single(result.Errors)
+        );
         Assert.Equal(result.Errors, (await service.PublishAsync(draft.Id, draft.Version)).Errors);
         Assert.Equal(draft, await ReadVersionAsync(draft.Id));
     }
@@ -420,7 +493,10 @@ public class WorkflowServiceTests : IAsyncLifetime
         var token = await service.SaveDraftAsync(draft.Id, new(xml, draft.Version));
 
         var result = await service.ValidateAsync(draft.Id);
-        Assert.Equal(new("Gateway decide cannot have a default flow.", "decide"), Assert.Single(result.Errors));
+        Assert.Equal(
+            new("Gateway decide cannot have a default flow.", "decide"),
+            Assert.Single(result.Errors)
+        );
         Assert.Equal(result.Errors, (await service.PublishAsync(draft.Id, token)).Errors);
         Assert.Equal(published, await ReadVersionAsync(published.Id));
         Assert.Equal(WorkflowVersionStatus.Draft, (await ReadVersionAsync(draft.Id)).Status);
@@ -429,51 +505,61 @@ public class WorkflowServiceTests : IAsyncLifetime
     [Fact]
     public async Task ValidateAndPublish_LinkBothDeadEndDiagnosticsToTheSameTask()
     {
-        var xml = ConditionalXml().Replace(
-            "</process>",
-            """
-              <userTask id="deadEnd" />
-              <sequenceFlow id="toDeadEnd" sourceRef="decide" targetRef="deadEnd" />
-            </process>
-            """
-        );
+        var xml = ConditionalXml()
+            .Replace(
+                "</process>",
+                """
+                  <userTask id="deadEnd" />
+                  <sequenceFlow id="toDeadEnd" sourceRef="decide" targetRef="deadEnd" />
+                </process>
+                """
+            );
         var draft = await CreateWorkflowAsync(xml);
         await using var db = OpenContext();
         var service = Service(db);
 
         var validation = await service.ValidateAsync(draft.Id);
-        Assert.Collection(validation.Errors,
+        Assert.Collection(
+            validation.Errors,
             error => Assert.Equal(new("Node deadEnd cannot reach an end.", "deadEnd"), error),
-            error => Assert.Equal(new("Invalid user task: deadEnd.", "deadEnd"), error));
-        Assert.Equal(validation.Errors, (await service.PublishAsync(draft.Id, draft.Version)).Errors);
+            error => Assert.Equal(new("Invalid user task: deadEnd.", "deadEnd"), error)
+        );
+        Assert.Equal(
+            validation.Errors,
+            (await service.PublishAsync(draft.Id, draft.Version)).Errors
+        );
         Assert.Equal(draft, await ReadVersionAsync(draft.Id));
     }
 
-    private string ConditionalXml(string approvedCondition =
-        """{"combine":"and","rules":[{"field":"decision","operator":"equals","value":"approved"}]}""") =>
-        BpmnTestDiagrams.Process($$"""
-        <startEvent id="start" />
-        <userTask id="review">
-          <extensionElements>
-            <project:userTaskSettings assignmentType="department" assignedDepartment="{{_departmentId:D}}" />
-          </extensionElements>
-        </userTask>
-        <exclusiveGateway id="decide" />
-        <endEvent id="approved">
-          <extensionElements><project:endEventSettings outcome="approved" /></extensionElements>
-        </endEvent>
-        <endEvent id="rejected">
-          <extensionElements><project:endEventSettings outcome="rejected" /></extensionElements>
-        </endEvent>
-        <sequenceFlow id="first" sourceRef="start" targetRef="review" />
-        <sequenceFlow id="decision" sourceRef="review" targetRef="decide" />
-        <sequenceFlow id="normal" sourceRef="decide" targetRef="approved">
-          <conditionExpression language="urn:project:workflow:conditions:1"><![CDATA[{{approvedCondition}}]]></conditionExpression>
-        </sequenceFlow>
-        <sequenceFlow id="fallback" sourceRef="decide" targetRef="rejected">
-          <conditionExpression language="urn:project:workflow:conditions:1"><![CDATA[{"combine":"and","rules":[{"field":"decision","operator":"equals","value":"rejected"}]}]]></conditionExpression>
-        </sequenceFlow>
-        """);
+    private string ConditionalXml(
+        string approvedCondition =
+            """{"combine":"and","rules":[{"field":"decision","operator":"equals","value":"approved"}]}"""
+    ) =>
+        BpmnTestDiagrams.Process(
+            $$"""
+            <startEvent id="start" />
+            <userTask id="review">
+              <extensionElements>
+                <project:userTaskSettings assignmentType="department" assignedDepartment="{{_departmentId:D}}" />
+              </extensionElements>
+            </userTask>
+            <exclusiveGateway id="decide" />
+            <endEvent id="approved">
+              <extensionElements><project:endEventSettings outcome="approved" /></extensionElements>
+            </endEvent>
+            <endEvent id="rejected">
+              <extensionElements><project:endEventSettings outcome="rejected" /></extensionElements>
+            </endEvent>
+            <sequenceFlow id="first" sourceRef="start" targetRef="review" />
+            <sequenceFlow id="decision" sourceRef="review" targetRef="decide" />
+            <sequenceFlow id="normal" sourceRef="decide" targetRef="approved">
+              <conditionExpression language="urn:project:workflow:conditions:1"><![CDATA[{{approvedCondition}}]]></conditionExpression>
+            </sequenceFlow>
+            <sequenceFlow id="fallback" sourceRef="decide" targetRef="rejected">
+              <conditionExpression language="urn:project:workflow:conditions:1"><![CDATA[{"combine":"and","rules":[{"field":"decision","operator":"equals","value":"rejected"}]}]]></conditionExpression>
+            </sequenceFlow>
+            """
+        );
 
     [Fact]
     public async Task CreateVersion_ConcurrentRequestsCreateAtMostOneDraft()
@@ -484,7 +570,8 @@ public class WorkflowServiceTests : IAsyncLifetime
         await using var secondContext = OpenContext(gate);
         var attempts = await Task.WhenAll(
             TryCreateDraftAsync(firstContext, published.WorkflowDefinitionId),
-            TryCreateDraftAsync(secondContext, published.WorkflowDefinitionId));
+            TryCreateDraftAsync(secondContext, published.WorkflowDefinitionId)
+        );
 
         var winner = Assert.Single(attempts.OfType<Guid>());
         var versions = await ReadVersionsAsync(published.WorkflowDefinitionId);
@@ -534,15 +621,26 @@ public class WorkflowServiceTests : IAsyncLifetime
         return new AppDbContext(options.Options);
     }
 
-    private static WorkflowService Service(AppDbContext db) => new(db, new BpmnParser(new BpmnValidator()));
+    private static WorkflowService Service(AppDbContext db) =>
+        new(
+            new WorkflowRepository(db, new WorkflowTaskAccess(db)),
+            new BpmnParser(new BpmnValidator())
+        );
 
     private async Task<WorkflowVersionDto> CreateWorkflowAsync(
-        string xml, WorkflowVersionStatus status = WorkflowVersionStatus.Draft)
+        string xml,
+        WorkflowVersionStatus status = WorkflowVersionStatus.Draft
+    )
     {
         await using var db = OpenContext();
         var service = Service(db);
-        var id = await service.CreateAsync(_userId, new("Test workflow", "Testing version management", xml));
-        var version = await db.WorkflowVersions.SingleAsync(item => item.WorkflowDefinitionId == id);
+        var id = await service.CreateAsync(
+            _userId,
+            new("Test workflow", "Testing version management", xml)
+        );
+        var version = await db.WorkflowVersions.SingleAsync(item =>
+            item.WorkflowDefinitionId == id
+        );
         if (status != WorkflowVersionStatus.Draft)
         {
             // Set up existing history independently of the incomplete publish validation.
@@ -566,10 +664,14 @@ public class WorkflowServiceTests : IAsyncLifetime
         return Assert.IsType<WorkflowVersionDto>(await Service(db).GetVersionAsync(id));
     }
 
-    private async Task<IReadOnlyList<WorkflowVersionSummaryDto>> ReadVersionsAsync(Guid definitionId)
+    private async Task<IReadOnlyList<WorkflowVersionSummaryDto>> ReadVersionsAsync(
+        Guid definitionId
+    )
     {
         await using var db = OpenContext();
-        return Assert.IsType<WorkflowDefinitionDto>(await Service(db).GetByIdAsync(definitionId)).Versions;
+        return Assert
+            .IsType<WorkflowDefinitionDto>(await Service(db).GetByIdAsync(definitionId))
+            .Versions;
     }
 
     private async Task<Guid?> TryCreateDraftAsync(AppDbContext db, Guid definitionId)
@@ -586,11 +688,16 @@ public class WorkflowServiceTests : IAsyncLifetime
 
     private sealed class ConcurrentDraftInsertGate : SaveChangesInterceptor
     {
-        private readonly TaskCompletionSource _bothReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _bothReady = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         private int _arrivals;
 
         public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
-            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default
+        )
         {
             // Both requests must pass the existing draft check before either insert is allowed.
             if (Interlocked.Increment(ref _arrivals) == 2)

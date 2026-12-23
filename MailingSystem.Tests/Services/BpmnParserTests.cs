@@ -1,7 +1,8 @@
 using System.Xml.Linq;
 using MailingSystem.Core.Enums;
-using MailingSystem.Infrastructure.Workflows;
 using MailingSystem.Infrastructure.Workflows.Models;
+using MailingSystem.Infrastructure.Workflows.Parsing;
+using MailingSystem.Infrastructure.Workflows.Validation;
 
 namespace MailingSystem.Tests.Services;
 
@@ -32,7 +33,14 @@ public class BpmnParserTests
         var hr = graph.GetNextNode(graph.StartNode.Id);
         var it = AssertDecision(graph, hr, "HRApproval", "HRDecision", "ITApproval", 1);
         var finance = AssertDecision(graph, it, "ITApproval", "ITDecision", "FinanceApproval", 2);
-        var approved = AssertDecision(graph, finance, "FinanceApproval", "FinanceDecision", "ApprovedEnd", 3);
+        var approved = AssertDecision(
+            graph,
+            finance,
+            "FinanceApproval",
+            "FinanceDecision",
+            "ApprovedEnd",
+            3
+        );
         Assert.Equal(WorkflowTaskOutcome.Approved, approved.EndOutcome);
         Assert.Equal(WorkflowNodeType.EndEvent, approved.Type);
         Assert.Empty(graph.GetOutgoingFlows(approved.Id));
@@ -46,9 +54,14 @@ public class BpmnParserTests
         var review = graph.GetNextNode("start");
 
         Assert.Equal("review", review.Name);
-        Assert.Equal(new TaskAssignment(AssignmentType.User, UserId: EmployeeId), review.Assignment);
+        Assert.Equal(
+            new TaskAssignment(AssignmentType.User, UserId: EmployeeId),
+            review.Assignment
+        );
         Assert.Equal(WorkflowTaskOutcome.Approved, graph.GetNextNode(review.Id).EndOutcome);
-        Assert.Throws<InvalidOperationException>(() => graph.ResolveGateway(review.Id, WorkflowTaskOutcome.Approved));
+        Assert.Throws<InvalidOperationException>(() =>
+            graph.ResolveGateway(review.Id, WorkflowTaskOutcome.Approved)
+        );
         Assert.Throws<InvalidOperationException>(() => graph.GetNode("REVIEW"));
         Assert.Throws<InvalidOperationException>(() => graph.GetNextNode("end"));
     }
@@ -56,14 +69,18 @@ public class BpmnParserTests
     [Fact]
     public void Parse_UsesNamespaceUrisForNodesExtensionsAndConditionType()
     {
-        var xml = ResignationXml.Replace("xmlns:bpmn=", "xmlns:model=")
+        var xml = ResignationXml
+            .Replace("xmlns:bpmn=", "xmlns:model=")
             .Replace("bpmn:", "model:")
             .Replace("xmlns:project=", "xmlns:custom=")
             .Replace("project:", "custom:")
             .Replace("urn:custom:", "urn:project:");
 
         var graph = _parser.Parse(xml);
-        Assert.Equal("ITApproval", graph.ResolveGateway("HRDecision", WorkflowTaskOutcome.Approved).Id);
+        Assert.Equal(
+            "ITApproval",
+            graph.ResolveGateway("HRDecision", WorkflowTaskOutcome.Approved).Id
+        );
         Assert.Equal(WorkflowTaskOutcome.Rejected, graph.GetNode("RejectedEnd").EndOutcome);
     }
 
@@ -72,14 +89,21 @@ public class BpmnParserTests
     {
         var xml = ChangeResignation(process =>
         {
-            foreach (var flow in process.Elements(Bpmn + "sequenceFlow")
-                .Where(flow => (string?)flow.Attribute("targetRef") == "RejectedEnd"))
+            foreach (
+                var flow in process
+                    .Elements(Bpmn + "sequenceFlow")
+                    .Where(flow => (string?)flow.Attribute("targetRef") == "RejectedEnd")
+            )
                 flow.SetAttributeValue("targetRef", "Merge");
 
             process.Add(
                 new XElement(Bpmn + "exclusiveGateway", new XAttribute("id", "Merge")),
-                new XElement(Bpmn + "sequenceFlow", new XAttribute("id", "Finish"),
-                    new XAttribute("sourceRef", "Merge"), new XAttribute("targetRef", "RejectedEnd"))
+                new XElement(
+                    Bpmn + "sequenceFlow",
+                    new XAttribute("id", "Finish"),
+                    new XAttribute("sourceRef", "Merge"),
+                    new XAttribute("targetRef", "RejectedEnd")
+                )
             );
         });
         var graph = _parser.Parse(xml);
@@ -92,24 +116,38 @@ public class BpmnParserTests
 
     [Theory]
     [InlineData("", "must have exactly one assignment")]
-    [InlineData("""<project:userTaskSettings assignmentType="role" assignedRole="department-manager" />""",
-        "requires a valid role ID")]
-    [InlineData("""<project:userTaskSettings assignmentType="role" assignedRole="c29179c5-72e8-4e94-8a77-82996c463a46" />""",
-        "requires a valid department ID")]
-    [InlineData("""<project:userTaskSettings assignmentType="role" assignedDepartment="c29179c5-72e8-4e94-8a77-82996c463a46" />""",
-        "requires a valid role ID")]
-    [InlineData("""<project:userTaskSettings assignmentType="department" assignedDepartment="c29179c5-72e8-4e94-8a77-82996c463a46" assignedUser="c29179c5-72e8-4e94-8a77-82996c463a46" />""",
-        "invalid assignment configuration")]
-    [InlineData("""<project:userTaskSettings assignmentType="user" assignedUser="invalid" />""",
-        "requires a valid user ID")]
-    [InlineData("""<project:userTaskSettings assignmentType="department" assignedDepartment="00000000-0000-0000-0000-000000000000" />""",
-        "requires a valid department ID")]
+    [InlineData(
+        """<project:userTaskSettings assignmentType="role" assignedRole="department-manager" />""",
+        "requires a valid role ID"
+    )]
+    [InlineData(
+        """<project:userTaskSettings assignmentType="role" assignedRole="c29179c5-72e8-4e94-8a77-82996c463a46" />""",
+        "requires a valid department ID"
+    )]
+    [InlineData(
+        """<project:userTaskSettings assignmentType="role" assignedDepartment="c29179c5-72e8-4e94-8a77-82996c463a46" />""",
+        "requires a valid role ID"
+    )]
+    [InlineData(
+        """<project:userTaskSettings assignmentType="department" assignedDepartment="c29179c5-72e8-4e94-8a77-82996c463a46" assignedUser="c29179c5-72e8-4e94-8a77-82996c463a46" />""",
+        "invalid assignment configuration"
+    )]
+    [InlineData(
+        """<project:userTaskSettings assignmentType="user" assignedUser="invalid" />""",
+        "requires a valid user ID"
+    )]
+    [InlineData(
+        """<project:userTaskSettings assignmentType="department" assignedDepartment="00000000-0000-0000-0000-000000000000" />""",
+        "requires a valid department ID"
+    )]
     public void Parse_RejectsUnsupportedOrMissingAssignment(string assignmentXml, string error)
     {
-        var xml = BpmnTestDiagrams.Sequential(EmployeeId).Replace(
-            $"""<project:userTaskSettings assignmentType="user" assignedUser="{EmployeeId:D}" />""",
-            assignmentXml
-        );
+        var xml = BpmnTestDiagrams
+            .Sequential(EmployeeId)
+            .Replace(
+                $"""<project:userTaskSettings assignmentType="user" assignedUser="{EmployeeId:D}" />""",
+                assignmentXml
+            );
         AssertInvalid(xml, error);
     }
 
@@ -121,19 +159,28 @@ public class BpmnParserTests
         var department = Guid.NewGuid();
         var role = Guid.NewGuid();
         var user = specific ? $" assignedUser=\"{EmployeeId}\"" : "";
-        var xml = BpmnTestDiagrams.Sequential(EmployeeId).Replace(
-            $"assignmentType=\"user\" assignedUser=\"{EmployeeId}\"",
-            $"assignmentType=\"role\" assignedDepartment=\"{department}\" assignedRole=\"{role}\"{user}");
+        var xml = BpmnTestDiagrams
+            .Sequential(EmployeeId)
+            .Replace(
+                $"assignmentType=\"user\" assignedUser=\"{EmployeeId}\"",
+                $"assignmentType=\"role\" assignedDepartment=\"{department}\" assignedRole=\"{role}\"{user}"
+            );
 
-        Assert.Equal(new TaskAssignment(AssignmentType.Role, specific ? EmployeeId : null, department, role),
-            _parser.Parse(xml).GetNode("review").Assignment);
+        Assert.Equal(
+            new TaskAssignment(AssignmentType.Role, specific ? EmployeeId : null, department, role),
+            _parser.Parse(xml).GetNode("review").Assignment
+        );
     }
 
     [Fact]
     public void Parse_RejectsRoleAttributesOnUserAssignments()
     {
-        var xml = BpmnTestDiagrams.Sequential(EmployeeId).Replace(
-            $"assignedUser=\"{EmployeeId}\"", $"assignedUser=\"{EmployeeId}\" assignedRole=\"obsolete-label\"");
+        var xml = BpmnTestDiagrams
+            .Sequential(EmployeeId)
+            .Replace(
+                $"assignedUser=\"{EmployeeId}\"",
+                $"assignedUser=\"{EmployeeId}\" assignedRole=\"obsolete-label\""
+            );
         AssertInvalid(xml, "requires a valid role ID");
     }
 
@@ -157,8 +204,11 @@ public class BpmnParserTests
     [InlineData("urn:external", "{}", "unsupported condition language")]
     [InlineData("urn:project:workflow:conditions:1", "{", "contains invalid JSON")]
     [InlineData("urn:project:workflow:conditions:1", "[]", "requires AND and exactly one rule")]
-    [InlineData("urn:project:workflow:conditions:1", """{"combine":"and","rules":[{},{}]}""",
-        "requires AND and exactly one rule")]
+    [InlineData(
+        "urn:project:workflow:conditions:1",
+        """{"combine":"and","rules":[{},{}]}""",
+        "requires AND and exactly one rule"
+    )]
     public void Parse_RejectsUnsupportedCondition(string language, string body, string error)
     {
         var xml = ChangeResignation(process =>
@@ -184,7 +234,10 @@ public class BpmnParserTests
             else
                 expression.Value = expression.Value.Replace("rejected", "approved");
         });
-        AssertInvalid(xml, "Decision gateway HRDecision requires one approved and one rejected branch.");
+        AssertInvalid(
+            xml,
+            "Decision gateway HRDecision requires one approved and one rejected branch."
+        );
     }
 
     [Fact]
@@ -192,10 +245,15 @@ public class BpmnParserTests
     {
         var xml = ChangeResignation(process =>
         {
-            Element(process, "sequenceFlow", "HRAccept").SetAttributeValue("targetRef", "ITDecision");
-            Element(process, "sequenceFlow", "HRDecline").SetAttributeValue("targetRef", "ITApproval");
+            Element(process, "sequenceFlow", "HRAccept")
+                .SetAttributeValue("targetRef", "ITDecision");
+            Element(process, "sequenceFlow", "HRDecline")
+                .SetAttributeValue("targetRef", "ITApproval");
         });
-        AssertInvalid(xml, "Decision gateway ITDecision must have one incoming flow from a user task.");
+        AssertInvalid(
+            xml,
+            "Decision gateway ITDecision must have one incoming flow from a user task."
+        );
     }
 
     [Fact]
@@ -217,7 +275,9 @@ public class BpmnParserTests
     [InlineData("userTask", "script")]
     public void Parse_RejectsUnsupportedNestedBehavior(string owner, string behavior)
     {
-        var xml = ChangeResignation(process => process.Element(Bpmn + owner)!.Add(new XElement(Bpmn + behavior)));
+        var xml = ChangeResignation(process =>
+            process.Element(Bpmn + owner)!.Add(new XElement(Bpmn + behavior))
+        );
         AssertInvalid(xml, $"Unsupported behavior '{behavior}'");
     }
 
@@ -225,7 +285,11 @@ public class BpmnParserTests
     public void Parse_RejectsUnknownExecutionExtension()
     {
         var xml = ChangeResignation(process =>
-            process.Descendants(Bpmn + "extensionElements").First().Add(new XElement(Project + "listener")));
+            process
+                .Descendants(Bpmn + "extensionElements")
+                .First()
+                .Add(new XElement(Project + "listener"))
+        );
         AssertInvalid(xml, "Unsupported extension 'listener'");
     }
 
@@ -233,8 +297,11 @@ public class BpmnParserTests
     public void Parse_RejectsInvalidSequenceReference()
     {
         var xml = ChangeResignation(process =>
-            Element(process, "sequenceFlow", "Begin").SetAttributeValue("targetRef", "missing"));
-        var diagnostic = Assert.Single(Assert.Throws<WorkflowValidationException>(() => _parser.Parse(xml)).Result.Errors);
+            Element(process, "sequenceFlow", "Begin").SetAttributeValue("targetRef", "missing")
+        );
+        var diagnostic = Assert.Single(
+            Assert.Throws<WorkflowValidationException>(() => _parser.Parse(xml)).Result.Errors
+        );
         Assert.Contains("Invalid sequence flow", diagnostic.Message);
         Assert.Equal("Begin", diagnostic.ElementId);
     }
@@ -243,7 +310,9 @@ public class BpmnParserTests
     public void Parse_RejectsReachableCycle()
     {
         var xml = ChangeResignation(process =>
-            Element(process, "sequenceFlow", "ITDecline").SetAttributeValue("targetRef", "HRApproval"));
+            Element(process, "sequenceFlow", "ITDecline")
+                .SetAttributeValue("targetRef", "HRApproval")
+        );
         AssertInvalid(xml, "Workflow cycles are not supported.");
     }
 
@@ -254,13 +323,23 @@ public class BpmnParserTests
     }
 
     private static WorkflowNode AssertDecision(
-        WorkflowGraph graph, WorkflowNode task, string taskId, string gatewayId, string approvedId, int department
+        WorkflowGraph graph,
+        WorkflowNode task,
+        string taskId,
+        string gatewayId,
+        string approvedId,
+        int department
     )
     {
         Assert.Equal(taskId, task.Id);
         Assert.Equal(WorkflowNodeType.UserTask, task.Type);
-        Assert.Equal(new TaskAssignment(AssignmentType.Department,
-            DepartmentId: Guid.Parse($"00000000-0000-0000-0000-{department:D12}")), task.Assignment);
+        Assert.Equal(
+            new TaskAssignment(
+                AssignmentType.Department,
+                DepartmentId: Guid.Parse($"00000000-0000-0000-0000-{department:D12}")
+            ),
+            task.Assignment
+        );
         var gateway = graph.GetNextNode(taskId);
         Assert.Equal(gatewayId, gateway.Id);
         var rejected = graph.ResolveGateway(gatewayId, WorkflowTaskOutcome.Rejected);
@@ -283,6 +362,8 @@ public class BpmnParserTests
         process.Elements(Bpmn + type).Single(element => (string?)element.Attribute("id") == id);
 
     private void AssertInvalid(string xml, string expected) =>
-        Assert.Contains(Assert.Throws<WorkflowValidationException>(() => _parser.Parse(xml)).Result.Errors,
-            error => error.Message.Contains(expected, StringComparison.Ordinal));
+        Assert.Contains(
+            Assert.Throws<WorkflowValidationException>(() => _parser.Parse(xml)).Result.Errors,
+            error => error.Message.Contains(expected, StringComparison.Ordinal)
+        );
 }

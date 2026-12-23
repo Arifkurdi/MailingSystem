@@ -1,12 +1,13 @@
 using System.ComponentModel.DataAnnotations;
 using System.IO.Compression;
 using System.Text;
-using MailingSystem.Core.DTOs;
 using MailingSystem.Core.Interfaces;
-using MailingSystem.Infrastructure.Data;
+using MailingSystem.Infrastructure.Persistence;
+using MailingSystem.Infrastructure.Persistence.Repositories;
 using MailingSystem.Infrastructure.Services;
 using MailingSystem.Infrastructure.Storage;
 using MailingSystem.Infrastructure.Workflows;
+using MailingSystem.Infrastructure.Workflows.Execution;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -23,21 +24,44 @@ public partial class WorkflowCorrespondenceTests
         await using var db = OpenContext();
         var service = Attachments(db, options);
         var first = await service.UploadAsync(draft, _sender, "التقرير.txt", Text("النص"));
-        var second = await service.UploadAsync(draft, _sender, first.FileName, Text("another file"));
+        var second = await service.UploadAsync(
+            draft,
+            _sender,
+            first.FileName,
+            Text("another file")
+        );
         Assert.NotEqual(original.Version, (await ReadMailAsync(draft)).Version);
-        Assert.Equal(new[] { first.Id, second.Id }, (await service.GetByMailAsync(draft, _sender)).Select(item => item.Id));
-        Assert.Equal(2, (await db.MailAttachments.Select(item => item.StorageKey).Distinct().ToListAsync()).Count);
+        Assert.Equal(
+            new[] { first.Id, second.Id },
+            (await service.GetByMailAsync(draft, _sender)).Select(item => item.Id)
+        );
+        Assert.Equal(
+            2,
+            (
+                await db.MailAttachments.Select(item => item.StorageKey).Distinct().ToListAsync()
+            ).Count
+        );
         await Assert.ThrowsAsync<KeyNotFoundException>(() => service.DownloadAsync(first.Id, _hr));
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => service.UploadAsync(draft, _hr, "other.txt", Text("other")));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            service.UploadAsync(draft, _hr, "other.txt", Text("other"))
+        );
         await Assert.ThrowsAsync<KeyNotFoundException>(() => service.DeleteAsync(first.Id, _hr));
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.DownloadAsync(first.Id, _inactiveHr));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.DownloadAsync(first.Id, _inactiveHr)
+        );
 
         await SendDraftAsync(draft, Message(to: [_hr], cc: [_it]));
         await AssertAttachmentReadAsync(service, first.Id, _hr, first.FileName, "النص");
         await AssertAttachmentReadAsync(service, first.Id, _it, first.FileName, "النص");
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => service.DownloadAsync(first.Id, _unrelated));
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => service.DeleteAsync(first.Id, _sender));
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => service.UploadAsync(draft, _sender, "after.txt", Text("after")));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            service.DownloadAsync(first.Id, _unrelated)
+        );
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            service.DeleteAsync(first.Id, _sender)
+        );
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            service.UploadAsync(draft, _sender, "after.txt", Text("after"))
+        );
     }
 
     [Fact]
@@ -52,15 +76,26 @@ public partial class WorkflowCorrespondenceTests
 
         await AssertAttachmentReadAsync(service, attachment.Id, _hr, "request.txt", "request");
         await AssertAttachmentReadAsync(service, attachment.Id, _otherHr, "request.txt", "request");
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => service.DownloadAsync(attachment.Id, _it));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            service.DownloadAsync(attachment.Id, _it)
+        );
         var workflow = (await MailService(db).GetByIdAsync(draft, _sender))!.Workflow!;
-        var tracking = await new WorkflowTaskService(db, Parser(), MailService(db))
-            .GetRequesterTrackingAsync(workflow.InstanceId, _sender);
+        var tracking = await new WorkflowTaskService(
+            new WorkflowTaskRepository(
+                db,
+                Parser(),
+                MailService(db),
+                new UserRepository(db),
+                new WorkflowTaskAccess(db)
+            )
+        ).GetRequesterTrackingAsync(workflow.InstanceId, _sender);
         Assert.Equal(attachment.Id, Assert.Single(tracking!.Attachments).Id);
 
         await CompletePendingTaskAsync(_hr);
         await AssertAttachmentReadAsync(service, attachment.Id, _hr, "request.txt", "request");
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => service.DownloadAsync(attachment.Id, _otherHr));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            service.DownloadAsync(attachment.Id, _otherHr)
+        );
         await AssertAttachmentReadAsync(service, attachment.Id, _it, "request.txt", "request");
     }
 
@@ -73,24 +108,47 @@ public partial class WorkflowCorrespondenceTests
     [InlineData("report.txt", "<html>", "AttachmentInvalidContent")]
     [InlineData("report.txt", "", "AttachmentEmpty")]
     [InlineData("report.txt", "too much text", "AttachmentFileLimit")]
-    public async Task ValidationRejectsInvalidUploadsWithoutLeavingFiles(string name, string value, string error)
+    public async Task ValidationRejectsInvalidUploadsWithoutLeavingFiles(
+        string name,
+        string value,
+        string error
+    )
     {
         var draft = await CreateDraftAsync(Message());
         var options = StorageOptions(maxFile: 10);
         await using var db = OpenContext();
         var service = Attachments(db, options);
-        var exception = await Assert.ThrowsAsync<ValidationException>(() => service.UploadAsync(draft, _sender, name, Text(value)));
+        var exception = await Assert.ThrowsAsync<ValidationException>(() =>
+            service.UploadAsync(draft, _sender, name, Text(value))
+        );
         Assert.Equal(error, exception.Message);
         Assert.Empty(Directory.EnumerateFiles(options.RootPath));
         Assert.Empty(await db.MailAttachments.ToListAsync());
     }
 
     [Theory]
-    [InlineData("docx", "word/document.xml", "wordprocessingml.document", "wordprocessingml", "document")]
+    [InlineData(
+        "docx",
+        "word/document.xml",
+        "wordprocessingml.document",
+        "wordprocessingml",
+        "document"
+    )]
     [InlineData("xlsx", "xl/workbook.xml", "spreadsheetml.sheet", "spreadsheetml", "workbook")]
-    [InlineData("pptx", "ppt/presentation.xml", "presentationml.presentation", "presentationml", "presentation")]
+    [InlineData(
+        "pptx",
+        "ppt/presentation.xml",
+        "presentationml.presentation",
+        "presentationml",
+        "presentation"
+    )]
     public async Task OfficeUploadsRequireMatchingOpenXmlPackages(
-        string extension, string name, string mainType, string mainNamespace, string root)
+        string extension,
+        string name,
+        string mainType,
+        string mainNamespace,
+        string root
+    )
     {
         var draft = await CreateDraftAsync(Message());
         await using var db = OpenContext();
@@ -99,23 +157,41 @@ public partial class WorkflowCorrespondenceTests
         using var package = new MemoryStream();
         using (var zip = new ZipArchive(package, ZipArchiveMode.Create, leaveOpen: true))
         {
-            AddZipEntry(zip, "[Content_Types].xml",
-                $"""<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/{name}" ContentType="application/vnd.openxmlformats-officedocument.{mainType}.main+xml"/></Types>""");
-            AddZipEntry(zip, "_rels/.rels",
-                $"""<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Target="{name}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"/></Relationships>""");
-            AddZipEntry(zip, name, $"""<{root} xmlns="http://schemas.openxmlformats.org/{mainNamespace}/2006/main" />""");
+            AddZipEntry(
+                zip,
+                "[Content_Types].xml",
+                $"""<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/{name}" ContentType="application/vnd.openxmlformats-officedocument.{mainType}.main+xml"/></Types>"""
+            );
+            AddZipEntry(
+                zip,
+                "_rels/.rels",
+                $"""<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Target="{name}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"/></Relationships>"""
+            );
+            AddZipEntry(
+                zip,
+                name,
+                $"""<{root} xmlns="http://schemas.openxmlformats.org/{mainNamespace}/2006/main" />"""
+            );
         }
         package.Position = 0;
         await service.UploadAsync(draft, _sender, $"official.{extension}", package);
         package.Position = 0;
-        await Assert.ThrowsAsync<ValidationException>(() => service.UploadAsync(
-            draft, _sender, extension == "docx" ? "spoof.xlsx" : "spoof.docx", package));
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            service.UploadAsync(
+                draft,
+                _sender,
+                extension == "docx" ? "spoof.xlsx" : "spoof.docx",
+                package
+            )
+        );
 
         using var arbitraryZip = new MemoryStream();
         using (var zip = new ZipArchive(arbitraryZip, ZipArchiveMode.Create, leaveOpen: true))
             AddZipEntry(zip, name, "<document />");
         arbitraryZip.Position = 0;
-        await Assert.ThrowsAsync<ValidationException>(() => service.UploadAsync(draft, _sender, $"zip.{extension}", arbitraryZip));
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            service.UploadAsync(draft, _sender, $"zip.{extension}", arbitraryZip)
+        );
         Assert.Single(await db.MailAttachments.ToListAsync());
         Assert.Single(Directory.EnumerateFiles(options.RootPath));
     }
@@ -123,7 +199,11 @@ public partial class WorkflowCorrespondenceTests
     [Theory]
     [InlineData(1, 24, "AttachmentCountLimit")]
     [InlineData(10, 10, "AttachmentTotalLimit")]
-    public async Task ConcurrentUploadsCannotExceedCountOrTotalSize(int count, int total, string expected)
+    public async Task ConcurrentUploadsCannotExceedCountOrTotalSize(
+        int count,
+        int total,
+        string expected
+    )
     {
         var draft = await CreateDraftAsync(Message());
         var options = StorageOptions(maxFile: 10, count: count, total: total);
@@ -131,8 +211,10 @@ public partial class WorkflowCorrespondenceTests
         async Task<Exception?> AttemptAsync()
         {
             await using var context = OpenContext();
-            return await Record.ExceptionAsync(() => Attachments(context, options, gate)
-                .UploadAsync(draft, _sender, "report.txt", Text("123456")));
+            return await Record.ExceptionAsync(() =>
+                Attachments(context, options, gate)
+                    .UploadAsync(draft, _sender, "report.txt", Text("123456"))
+            );
         }
         var first = AttemptAsync();
         var second = AttemptAsync();
@@ -140,7 +222,12 @@ public partial class WorkflowCorrespondenceTests
         gate.Release();
         var results = await Task.WhenAll(first, second);
         Assert.Single(results, error => error is null);
-        Assert.Equal(expected, Assert.IsType<ValidationException>(Assert.Single(results, error => error is not null)).Message);
+        Assert.Equal(
+            expected,
+            Assert
+                .IsType<ValidationException>(Assert.Single(results, error => error is not null))
+                .Message
+        );
         Assert.Single(Directory.EnumerateFiles(options.RootPath));
     }
 
@@ -151,10 +238,17 @@ public partial class WorkflowCorrespondenceTests
         var options = StorageOptions();
         var gate = new UploadGate(Storage(options), 1);
         await using var context = OpenContext();
-        var upload = Attachments(context, options, gate).UploadAsync(draft, _sender, "late.txt", Text("late"));
+        var upload = Attachments(context, options, gate)
+            .UploadAsync(draft, _sender, "late.txt", Text("late"));
         await gate.Ready.WaitAsync(TimeSpan.FromSeconds(10));
-        try { await SendDraftAsync(draft, Message(to: [_hr])); }
-        finally { gate.Release(); }
+        try
+        {
+            await SendDraftAsync(draft, Message(to: [_hr]));
+        }
+        finally
+        {
+            gate.Release();
+        }
         await Assert.ThrowsAsync<KeyNotFoundException>(() => upload);
         Assert.Empty(await context.MailAttachments.ToListAsync());
         Assert.Empty(Directory.EnumerateFiles(options.RootPath));
@@ -168,19 +262,24 @@ public partial class WorkflowCorrespondenceTests
         await using var context = OpenContext();
         var draft = await CreateDraftAsync(Message());
         var version = (await ReadMailAsync(draft)).Version;
-        await context.Database.ExecuteSqlRawAsync("""
+        await context.Database.ExecuteSqlRawAsync(
+            """
             CREATE TRIGGER deny_upload BEFORE INSERT ON MailAttachments
             BEGIN
                 SELECT RAISE(ABORT, 'forced upload failure');
             END;
-            """);
-        await Assert.ThrowsAsync<DbUpdateException>(() => Attachments(context, options)
-            .UploadAsync(draft, _sender, "report.txt", Text("test")));
+            """
+        );
+        await Assert.ThrowsAsync<DbUpdateException>(() =>
+            Attachments(context, options).UploadAsync(draft, _sender, "report.txt", Text("test"))
+        );
         Assert.Empty(await context.MailAttachments.ToListAsync());
         Assert.Equal(version, (await ReadMailAsync(draft)).Version);
         Assert.Empty(Directory.EnumerateFiles(options.RootPath));
 
-        await Assert.ThrowsAsync<IOException>(() => storage.SaveAsync(Guid.NewGuid().ToString("N"), new BrokenCopy()));
+        await Assert.ThrowsAsync<IOException>(() =>
+            storage.SaveAsync(Guid.NewGuid().ToString("N"), new BrokenCopy())
+        );
         Assert.Empty(Directory.EnumerateFiles(options.RootPath));
     }
 
@@ -195,9 +294,16 @@ public partial class WorkflowCorrespondenceTests
         await service.UploadAsync(draft, _sender, "second.txt", Text("second"));
         await service.DeleteAsync(first.Id, _sender);
         Assert.Single(Directory.EnumerateFiles(options.RootPath));
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => service.DownloadAsync(first.Id, _sender));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            service.DownloadAsync(first.Id, _sender)
+        );
 
-        var mail = new MailService(db, new WorkflowEngine(db, Parser()), fileStorage: Storage(options));
+        var mail = new MailService(
+            new MailRepository(db, new WorkflowTaskAccess(db)),
+            new WorkflowEngine(db, Parser()),
+            new NotificationService(new NotificationRepository(db, new WorkflowTaskAccess(db))),
+            fileStorage: Storage(options)
+        );
         await mail.DeleteDraftAsync(draft, _sender);
         Assert.Empty(await db.MailAttachments.ToListAsync());
         Assert.Empty(Directory.EnumerateFiles(options.RootPath));
@@ -213,21 +319,42 @@ public partial class WorkflowCorrespondenceTests
         var item = await service.UploadAsync(draft, _sender, "report.txt", Text("report"));
         File.Delete(Assert.Single(Directory.EnumerateFiles(options.RootPath)));
 
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => service.DownloadAsync(item.Id, _sender));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            service.DownloadAsync(item.Id, _sender)
+        );
     }
 
-    private AttachmentStorageOptions StorageOptions(long maxFile = 20_971_520, int count = 10, long total = 104_857_600)
+    private AttachmentStorageOptions StorageOptions(
+        long maxFile = 20_971_520,
+        int count = 10,
+        long total = 104_857_600
+    )
     {
         var root = _directory.CreateSubdirectory("files");
-        return new() { RootPath = root.FullName, MaxFileSizeBytes = maxFile, MaxAttachmentsPerMail = count, MaxTotalSizeBytes = total };
+        return new()
+        {
+            RootPath = root.FullName,
+            MaxFileSizeBytes = maxFile,
+            MaxAttachmentsPerMail = count,
+            MaxTotalSizeBytes = total,
+        };
     }
 
     private static IFileStorage Storage(AttachmentStorageOptions options) =>
         new LocalFileStorage(options, NullLogger<LocalFileStorage>.Instance);
 
-    private AttachmentService Attachments(AppDbContext db, AttachmentStorageOptions options, IFileStorage? storage = null) =>
-        new(new AttachmentContextFactory(() => OpenContext()), MailService(db), storage ?? Storage(options), options,
-            NullLogger<AttachmentService>.Instance);
+    private AttachmentService Attachments(
+        AppDbContext db,
+        AttachmentStorageOptions options,
+        IFileStorage? storage = null
+    ) =>
+        new(
+            new AttachmentContextFactory(() => OpenContext()),
+            MailService(db),
+            storage ?? Storage(options),
+            options,
+            NullLogger<AttachmentService>.Instance
+        );
 
     private static MemoryStream Text(string value) => new(Encoding.UTF8.GetBytes(value));
 
@@ -238,7 +365,12 @@ public partial class WorkflowCorrespondenceTests
     }
 
     private static async Task AssertAttachmentReadAsync(
-        IAttachmentService service, Guid id, Guid user, string name, string text)
+        IAttachmentService service,
+        Guid id,
+        Guid user,
+        string name,
+        string text
+    )
     {
         var download = await service.DownloadAsync(id, user);
         using var reader = new StreamReader(download.Content);
@@ -247,17 +379,23 @@ public partial class WorkflowCorrespondenceTests
         Assert.Equal(text, await reader.ReadToEndAsync());
     }
 
-    private sealed class AttachmentContextFactory(Func<AppDbContext> open) : IDbContextFactory<AppDbContext>
+    private sealed class AttachmentContextFactory(Func<AppDbContext> open)
+        : IDbContextFactory<AppDbContext>
     {
         public AppDbContext CreateDbContext() => open();
     }
 
     private sealed class UploadGate(IFileStorage storage, int expected) : IFileStorage
     {
-        private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _ready = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        private readonly TaskCompletionSource _release = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         private int _arrived;
         public Task Ready => _ready.Task;
+
         public void Release() => _release.SetResult();
 
         public async Task SaveAsync(string key, Stream content, CancellationToken cancellationToken)
@@ -270,13 +408,18 @@ public partial class WorkflowCorrespondenceTests
 
         public Task<Stream> OpenReadAsync(string key, CancellationToken cancellationToken) =>
             storage.OpenReadAsync(key, cancellationToken);
+
         public Task DeleteAsync(string key, CancellationToken cancellationToken) =>
             storage.DeleteAsync(key, cancellationToken);
     }
 
     private sealed class BrokenCopy : MemoryStream
     {
-        public override async Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken)
+        public override async Task CopyToAsync(
+            Stream destination,
+            int bufferSize,
+            CancellationToken cancellationToken
+        )
         {
             await destination.WriteAsync(new byte[] { 1 }, cancellationToken);
             throw new IOException("forced copy failure");

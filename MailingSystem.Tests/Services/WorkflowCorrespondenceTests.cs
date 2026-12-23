@@ -3,9 +3,14 @@ using MailingSystem.Core.Constants;
 using MailingSystem.Core.DTOs;
 using MailingSystem.Core.Entities;
 using MailingSystem.Core.Enums;
-using MailingSystem.Infrastructure.Data;
+using MailingSystem.Core.Interfaces;
+using MailingSystem.Infrastructure.Persistence;
+using MailingSystem.Infrastructure.Persistence.Repositories;
 using MailingSystem.Infrastructure.Services;
 using MailingSystem.Infrastructure.Workflows;
+using MailingSystem.Infrastructure.Workflows.Execution;
+using MailingSystem.Infrastructure.Workflows.Parsing;
+using MailingSystem.Infrastructure.Workflows.Validation;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -18,7 +23,8 @@ public partial class WorkflowCorrespondenceTests : IAsyncLifetime
     private static readonly Guid ItUnit = Guid.Parse("00000000-0000-0000-0000-000000000002");
     private static readonly Guid FinanceUnit = Guid.Parse("00000000-0000-0000-0000-000000000003");
     private static readonly string ResignationXml = File.ReadAllText(
-        Path.Combine(AppContext.BaseDirectory, "Fixtures", "resignation-workflow.bpmn"));
+        Path.Combine(AppContext.BaseDirectory, "Fixtures", "resignation-workflow.bpmn")
+    );
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("workflow-mail-");
     private readonly Guid _sender = Guid.NewGuid();
     private readonly Guid _hr = Guid.NewGuid();
@@ -34,17 +40,29 @@ public partial class WorkflowCorrespondenceTests : IAsyncLifetime
         await using var db = OpenContext();
         await db.Database.MigrateAsync();
         var senderUnit = new OrganizationalUnit { Name = "Administration" };
-        db.OrganizationalUnits.AddRange(senderUnit,
+        db.OrganizationalUnits.AddRange(
+            senderUnit,
             new OrganizationalUnit { Id = HrUnit, Name = "HR" },
             new OrganizationalUnit { Id = ItUnit, Name = "IT" },
-            new OrganizationalUnit { Id = FinanceUnit, Name = "Finance" });
+            new OrganizationalUnit { Id = FinanceUnit, Name = "Finance" }
+        );
         db.Users.AddRange(
-            Employee(_sender, senderUnit.Id), Employee(_hr, HrUnit), Employee(_otherHr, HrUnit),
-            Employee(_inactiveHr, HrUnit, active: false), Employee(_it, ItUnit),
-            Employee(_finance, FinanceUnit), Employee(_unrelated, senderUnit.Id));
+            Employee(_sender, senderUnit.Id),
+            Employee(_hr, HrUnit),
+            Employee(_otherHr, HrUnit),
+            Employee(_inactiveHr, HrUnit, active: false),
+            Employee(_it, ItUnit),
+            Employee(_finance, FinanceUnit),
+            Employee(_unrelated, senderUnit.Id)
+        );
         var manager = new Role { Name = "Manager", Code = RoleCodes.Manager };
-        db.UserRoles.AddRange(new[] { _hr, _otherHr, _it, _finance }
-            .Select(id => new UserRole { UserId = id, Role = manager }));
+        db.UserRoles.AddRange(
+            new[] { _hr, _otherHr, _it, _finance }.Select(id => new UserRole
+            {
+                UserId = id,
+                Role = manager,
+            })
+        );
         var version = NewVersion("Resignation");
         version.Id = _version;
         db.WorkflowVersions.Add(version);
@@ -69,15 +87,24 @@ public partial class WorkflowCorrespondenceTests : IAsyncLifetime
         db.AddRange(draft, superseded, disabled, legacy, another);
         await db.SaveChangesAsync();
 
-        var templates = await new WorkflowService(db, Parser()).GetPublishedAsync();
+        var templates = await new WorkflowService(
+            new WorkflowRepository(db, new WorkflowTaskAccess(db)),
+            Parser()
+        ).GetPublishedAsync();
 
-        Assert.Collection(templates,
-            template => Assert.Equal(new(another.WorkflowDefinition.Id, another.Id, "Business trip", null, 1), template),
+        Assert.Collection(
+            templates,
+            template =>
+                Assert.Equal(
+                    new(another.WorkflowDefinition.Id, another.Id, "Business trip", null, 1),
+                    template
+                ),
             template =>
             {
                 Assert.Equal("Resignation", template.Name);
                 Assert.Equal(_version, template.VersionId);
-            });
+            }
+        );
     }
 
     [Fact]
@@ -89,7 +116,10 @@ public partial class WorkflowCorrespondenceTests : IAsyncLifetime
         var id = await service.SendAsync(_sender, Message(to: [_hr], cc: [_it]));
 
         Assert.Equal(1, await service.GetUnreadCountAsync(_hr));
-        var inbox = await service.GetMailboxAsync(_hr, new() { Folder = MailFolder.Inbox, Search = "Resignation" });
+        var inbox = await service.GetMailboxAsync(
+            _hr,
+            new() { Folder = MailFolder.Inbox, Search = "Resignation" }
+        );
         Assert.Equal(id, Assert.Single(inbox.Items).Id);
         var details = Assert.IsType<MailDetailsDto>(await service.GetByIdAsync(id, _hr));
         Assert.Null(details.Workflow);
@@ -97,9 +127,25 @@ public partial class WorkflowCorrespondenceTests : IAsyncLifetime
         await service.SetReadStatusAsync(id, _hr, true);
         Assert.Equal(0, await service.GetUnreadCountAsync(_hr));
         await service.ArchiveAsync(id, _hr, MailboxSide.Recipient);
-        Assert.Equal(id, Assert.Single((await service.GetMailboxAsync(_hr, new() { Folder = MailFolder.Archive })).Items).Id);
+        Assert.Equal(
+            id,
+            Assert
+                .Single(
+                    (
+                        await service.GetMailboxAsync(_hr, new() { Folder = MailFolder.Archive })
+                    ).Items
+                )
+                .Id
+        );
         await service.RestoreAsync(id, _hr, MailboxSide.Recipient);
-        Assert.Equal(id, Assert.Single((await service.GetMailboxAsync(_hr, new() { Folder = MailFolder.Inbox })).Items).Id);
+        Assert.Equal(
+            id,
+            Assert
+                .Single(
+                    (await service.GetMailboxAsync(_hr, new() { Folder = MailFolder.Inbox })).Items
+                )
+                .Id
+        );
         Assert.False(await db.WorkflowInstances.AnyAsync());
     }
 
@@ -114,10 +160,15 @@ public partial class WorkflowCorrespondenceTests : IAsyncLifetime
     [Fact]
     public async Task WorkflowSelectionMustExistAndForbidsManualToOrCc()
     {
-        foreach (var message in new[]
-        {
-            Message(Guid.Empty), Message(Guid.NewGuid()), Message(_version, to: [_hr]), Message(_version, cc: [_it]),
-        })
+        foreach (
+            var message in new[]
+            {
+                Message(Guid.Empty),
+                Message(Guid.NewGuid()),
+                Message(_version, to: [_hr]),
+                Message(_version, cc: [_it]),
+            }
+        )
         {
             await Assert.ThrowsAsync<ValidationException>(() => SendAsync(message));
             await Assert.ThrowsAsync<ValidationException>(() => CreateDraftAsync(message));
@@ -135,7 +186,9 @@ public partial class WorkflowCorrespondenceTests : IAsyncLifetime
         await UpdateDraftAsync(id, Message(_version));
         await using (var db = OpenContext())
         {
-            var draft = Assert.IsType<MailDetailsDto>(await MailService(db).GetByIdAsync(id, _sender));
+            var draft = Assert.IsType<MailDetailsDto>(
+                await MailService(db).GetByIdAsync(id, _sender)
+            );
             Assert.Equal(_version, draft.SelectedWorkflowVersionId);
             Assert.Empty(draft.Recipients);
             Assert.Null(draft.Workflow);
@@ -156,13 +209,17 @@ public partial class WorkflowCorrespondenceTests : IAsyncLifetime
     [InlineData("superseded")]
     [InlineData("incompatible")]
     [InlineData("unassigned")]
-    public async Task FailedWorkflowSubmissionLeavesNoNewMailAndPreservesExistingDraft(string failure)
+    public async Task FailedWorkflowSubmissionLeavesNoNewMailAndPreservesExistingDraft(
+        string failure
+    )
     {
         var id = await CreateDraftAsync(Message(_version));
         var original = await ReadMailAsync(id);
         await using (var db = OpenContext())
         {
-            var version = await db.WorkflowVersions.Include(item => item.WorkflowDefinition).SingleAsync();
+            var version = await db
+                .WorkflowVersions.Include(item => item.WorkflowDefinition)
+                .SingleAsync();
             switch (failure)
             {
                 case "disabled":
@@ -175,7 +232,11 @@ public partial class WorkflowCorrespondenceTests : IAsyncLifetime
                     version.BpmnXml = "<definitions />";
                     break;
                 case "unassigned":
-                    foreach (var member in await db.Users.Where(user => user.OrganizationalUnitId == HrUnit).ToListAsync())
+                    foreach (
+                        var member in await db
+                            .Users.Where(user => user.OrganizationalUnitId == HrUnit)
+                            .ToListAsync()
+                    )
                         member.IsActive = false;
                     break;
             }
@@ -205,18 +266,22 @@ public partial class WorkflowCorrespondenceTests : IAsyncLifetime
         var id = await CreateDraftAsync(Message(to: [_it]));
         var original = await ReadMailAsync(id);
         await using var db = OpenContext();
-        await db.Database.ExecuteSqlRawAsync("""
+        await db.Database.ExecuteSqlRawAsync(
+            """
             CREATE TRIGGER deny_history BEFORE INSERT ON WorkflowHistory
             BEGIN
                 SELECT RAISE(ABORT, 'forced history failure');
             END;
-            """);
+            """
+        );
 
         var submission = Message(_version);
         submission.Title = "Different title";
         submission.Subject = "Different subject";
         submission.Body = "<p>Different body</p>";
-        var error = await Assert.ThrowsAsync<DbUpdateException>(() => SendDraftAsync(id, submission));
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() =>
+            SendDraftAsync(id, submission)
+        );
         Assert.Contains("forced history failure", error.InnerException!.Message);
         await Assert.ThrowsAsync<DbUpdateException>(() => SendAsync(submission));
         await AssertOriginalDraftAsync(original);
@@ -233,19 +298,27 @@ public partial class WorkflowCorrespondenceTests : IAsyncLifetime
         var id = await CreateDraftAsync(Message(_version));
         var ready = 0;
         var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var attempts = Enumerable.Range(0, 2).Select(_ => Task.Run(async () =>
-        {
-            if (Interlocked.Increment(ref ready) == 2)
-                start.SetResult();
-            await start.Task;
-            return await Record.ExceptionAsync(() => SendDraftAsync(id, Message(_version)));
-        })).ToArray();
+        var attempts = Enumerable
+            .Range(0, 2)
+            .Select(_ =>
+                Task.Run(async () =>
+                {
+                    if (Interlocked.Increment(ref ready) == 2)
+                        start.SetResult();
+                    await start.Task;
+                    return await Record.ExceptionAsync(() => SendDraftAsync(id, Message(_version)));
+                })
+            )
+            .ToArray();
 
         var failures = await Task.WhenAll(attempts);
 
         Assert.Single(failures, failure => failure is null);
         var failure = Assert.Single(failures, failure => failure is not null);
-        Assert.True(failure is KeyNotFoundException or DbUpdateConcurrencyException, failure!.ToString());
+        Assert.True(
+            failure is KeyNotFoundException or DbUpdateConcurrencyException,
+            failure!.ToString()
+        );
         await AssertSubmittedAsync(id);
     }
 
@@ -260,12 +333,20 @@ public partial class WorkflowCorrespondenceTests : IAsyncLifetime
         Assert.NotNull(await mail.GetByIdAsync(id, _otherHr));
         Assert.Null(await mail.GetByIdAsync(id, _it));
         Assert.Null(await mail.GetByIdAsync(id, _unrelated));
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => mail.GetByIdAsync(id, _inactiveHr));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            mail.GetByIdAsync(id, _inactiveHr)
+        );
         Assert.Empty((await mail.GetMailboxAsync(_hr, new() { Folder = MailFolder.Inbox })).Items);
         Assert.Equal(0, await mail.GetUnreadCountAsync(_hr));
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => mail.SetReadStatusAsync(id, _hr, true));
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => mail.ArchiveAsync(id, _hr, MailboxSide.Recipient));
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => mail.ArchiveAsync(id, _hr, MailboxSide.Sender));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            mail.SetReadStatusAsync(id, _hr, true)
+        );
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            mail.ArchiveAsync(id, _hr, MailboxSide.Recipient)
+        );
+        await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+            mail.ArchiveAsync(id, _hr, MailboxSide.Sender)
+        );
 
         await CompletePendingTaskAsync(_hr);
 
@@ -277,7 +358,9 @@ public partial class WorkflowCorrespondenceTests : IAsyncLifetime
 
         await CompletePendingTaskAsync(_it, WorkflowTaskOutcome.Rejected);
 
-        var rejected = Assert.IsType<WorkflowSummaryDto>((await mail.GetByIdAsync(id, _it))?.Workflow);
+        var rejected = Assert.IsType<WorkflowSummaryDto>(
+            (await mail.GetByIdAsync(id, _it))?.Workflow
+        );
         Assert.Equal(WorkflowInstanceStatus.Rejected, rejected.Status);
         Assert.Null(rejected.CurrentTaskName);
         Assert.NotNull(rejected.CompletedAt);
@@ -291,7 +374,8 @@ public partial class WorkflowCorrespondenceTests : IAsyncLifetime
             var version = await db.WorkflowVersions.SingleAsync();
             version.BpmnXml = version.BpmnXml.Replace(
                 $"""assignmentType="department" assignedDepartment="{HrUnit:D}" />""",
-                $"""assignmentType="user" assignedUser="{_hr:D}" />""");
+                $"""assignmentType="user" assignedUser="{_hr:D}" />"""
+            );
             await db.SaveChangesAsync();
         }
         var id = await SendAsync(Message(_version));
@@ -303,31 +387,56 @@ public partial class WorkflowCorrespondenceTests : IAsyncLifetime
     }
 
     private WorkflowVersion NewVersion(
-        string name, bool active = true, WorkflowVersionStatus status = WorkflowVersionStatus.Published, string? xml = null
-    ) => new()
-    {
-        BpmnXml = xml ?? ResignationXml,
-        CreatedById = _sender,
-        Status = status,
-        WorkflowDefinition = new WorkflowDefinition { Name = name, IsActive = active, CreatedById = _sender },
-    };
+        string name,
+        bool active = true,
+        WorkflowVersionStatus status = WorkflowVersionStatus.Published,
+        string? xml = null
+    ) =>
+        new()
+        {
+            BpmnXml = xml ?? ResignationXml,
+            CreatedById = _sender,
+            Status = status,
+            WorkflowDefinition = new WorkflowDefinition
+            {
+                Name = name,
+                IsActive = active,
+                CreatedById = _sender,
+            },
+        };
 
-    private static User Employee(Guid id, Guid unit, bool active = true) => new()
-    {
-        Id = id, FullName = "Employee", Email = $"{id:N}@example.test", OrganizationalUnitId = unit, IsActive = active,
-    };
+    private static User Employee(Guid id, Guid unit, bool active = true) =>
+        new()
+        {
+            Id = id,
+            FullName = "Employee",
+            Email = $"{id:N}@example.test",
+            OrganizationalUnitId = unit,
+            IsActive = active,
+        };
 
-    private static ComposeMailDto Message(Guid? version = null, List<Guid>? to = null, List<Guid>? cc = null) => new()
-    {
-        Title = "Application", Subject = "Resignation request", Body = "<p>Please review.</p>",
-        WorkflowVersionId = version, To = to ?? [], Cc = cc ?? [],
-    };
+    private static ComposeMailDto Message(
+        Guid? version = null,
+        List<Guid>? to = null,
+        List<Guid>? cc = null
+    ) =>
+        new()
+        {
+            Title = "Application",
+            Subject = "Resignation request",
+            Body = "<p>Please review.</p>",
+            WorkflowVersionId = version,
+            To = to ?? [],
+            Cc = cc ?? [],
+        };
 
     private AppDbContext OpenContext(Action<string>? commandLog = null)
     {
         var connection = new SqliteConnectionStringBuilder
         {
-            DataSource = Path.Combine(_directory.FullName, "mail.db"), ForeignKeys = true, Pooling = false,
+            DataSource = Path.Combine(_directory.FullName, "mail.db"),
+            ForeignKeys = true,
+            Pooling = false,
         };
         var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection.ToString());
         if (commandLog is not null)
@@ -336,7 +445,18 @@ public partial class WorkflowCorrespondenceTests : IAsyncLifetime
     }
 
     private static BpmnParser Parser() => new(new BpmnValidator());
-    private static MailService MailService(AppDbContext db) => new(db, new WorkflowEngine(db, Parser()));
+
+    private static NotificationService Notifications(
+        AppDbContext db,
+        INotificationPublisher? publisher = null
+    ) => new(new NotificationRepository(db, new WorkflowTaskAccess(db)), publisher);
+
+    private static MailService MailService(AppDbContext db) =>
+        new(
+            new MailRepository(db, new WorkflowTaskAccess(db)),
+            new WorkflowEngine(db, Parser()),
+            Notifications(db)
+        );
 
     private async Task<Guid> CreateDraftAsync(ComposeMailDto message)
     {
@@ -369,11 +489,20 @@ public partial class WorkflowCorrespondenceTests : IAsyncLifetime
     }
 
     private async Task CompletePendingTaskAsync(
-        Guid actor, WorkflowTaskOutcome outcome = WorkflowTaskOutcome.Approved, string? comment = null)
+        Guid actor,
+        WorkflowTaskOutcome outcome = WorkflowTaskOutcome.Approved,
+        string? comment = null
+    )
     {
         await using var db = OpenContext();
-        var task = await db.WorkflowTasks.AsNoTracking().SingleAsync(task => task.Status == WorkflowTaskStatus.Pending);
-        await new WorkflowEngine(db, Parser()).CompleteTaskAsync(task.Id, actor, new(outcome, comment, task.Version));
+        var task = await db
+            .WorkflowTasks.AsNoTracking()
+            .SingleAsync(task => task.Status == WorkflowTaskStatus.Pending);
+        await new WorkflowEngine(db, Parser()).CompleteTaskAsync(
+            task.Id,
+            actor,
+            new(outcome, comment, task.Version)
+        );
     }
 
     private async Task AssertNoRuntimeAsync()
@@ -390,31 +519,70 @@ public partial class WorkflowCorrespondenceTests : IAsyncLifetime
         var restored = await db.Mails.Include(mail => mail.Recipients).SingleAsync();
         Assert.Equal(MailStatus.Draft, restored.Status);
         Assert.Null(restored.SentAt);
-        Assert.Equal((original.Id, original.Version, original.SelectedWorkflowVersionId),
-            (restored.Id, restored.Version, restored.SelectedWorkflowVersionId));
-        Assert.Equal((original.Title, original.Subject, original.Body), (restored.Title, restored.Subject, restored.Body));
-        Assert.Equal(original.Recipients.Select(recipient => (recipient.Id, recipient.UserId, recipient.Type)),
-            restored.Recipients.Select(recipient => (recipient.Id, recipient.UserId, recipient.Type)));
+        Assert.Equal(
+            (original.Id, original.Version, original.SelectedWorkflowVersionId),
+            (restored.Id, restored.Version, restored.SelectedWorkflowVersionId)
+        );
+        Assert.Equal(
+            (original.Title, original.Subject, original.Body),
+            (restored.Title, restored.Subject, restored.Body)
+        );
+        Assert.Equal(
+            original.Recipients.Select(recipient =>
+                (recipient.Id, recipient.UserId, recipient.Type)
+            ),
+            restored.Recipients.Select(recipient =>
+                (recipient.Id, recipient.UserId, recipient.Type)
+            )
+        );
     }
 
     private async Task AssertSubmittedAsync(Guid id)
     {
         await using var db = OpenContext();
         var mail = await db.Mails.Include(item => item.Recipients).SingleAsync();
-        Assert.Equal((id, MailStatus.Sent, (Guid?)_version), (mail.Id, mail.Status, mail.SelectedWorkflowVersionId));
+        Assert.Equal(
+            (id, MailStatus.Sent, (Guid?)_version),
+            (mail.Id, mail.Status, mail.SelectedWorkflowVersionId)
+        );
         Assert.NotNull(mail.SentAt);
         Assert.Empty(mail.Recipients);
         var instance = await db.WorkflowInstances.SingleAsync();
-        Assert.Equal((id, _version, WorkflowInstanceStatus.Waiting), (instance.MailId, instance.WorkflowVersionId, instance.Status));
+        Assert.Equal(
+            (id, _version, WorkflowInstanceStatus.Waiting),
+            (instance.MailId, instance.WorkflowVersionId, instance.Status)
+        );
         var task = await db.WorkflowTasks.SingleAsync();
-        Assert.Equal((instance.Id, "HRApproval", (Guid?)HrUnit), (task.WorkflowInstanceId, task.BpmnElementId, task.AssignedUnitId));
+        Assert.Equal(
+            (instance.Id, "HRApproval", (Guid?)HrUnit),
+            (task.WorkflowInstanceId, task.BpmnElementId, task.AssignedUnitId)
+        );
         Assert.Equal(WorkflowTaskStatus.Pending, task.Status);
-        Assert.Equal(5, await db.WorkflowHistory.CountAsync(entry => entry.WorkflowInstanceId == instance.Id));
+        Assert.Equal(
+            5,
+            await db.WorkflowHistory.CountAsync(entry => entry.WorkflowInstanceId == instance.Id)
+        );
         var service = MailService(db);
         var details = Assert.IsType<MailDetailsDto>(await service.GetByIdAsync(id, _sender));
         var workflow = Assert.IsType<WorkflowSummaryDto>(details.Workflow);
-        Assert.Equal((instance.Id, "Resignation", 1, "HR Approval"),
-            (workflow.InstanceId, workflow.WorkflowName, workflow.VersionNumber, workflow.CurrentTaskName));
-        Assert.Equal(id, Assert.Single((await service.GetMailboxAsync(_sender, new() { Folder = MailFolder.Sent })).Items).Id);
+        Assert.Equal(
+            (instance.Id, "Resignation", 1, "HR Approval"),
+            (
+                workflow.InstanceId,
+                workflow.WorkflowName,
+                workflow.VersionNumber,
+                workflow.CurrentTaskName
+            )
+        );
+        Assert.Equal(
+            id,
+            Assert
+                .Single(
+                    (
+                        await service.GetMailboxAsync(_sender, new() { Folder = MailFolder.Sent })
+                    ).Items
+                )
+                .Id
+        );
     }
 }

@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using MailingSystem.Core.Interfaces;
-using MailingSystem.Infrastructure.Data;
+using MailingSystem.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +16,8 @@ public class DevelopmentCurrentUser : ICurrentUser
     public DevelopmentCurrentUser(
         IConfiguration configuration,
         IHttpContextAccessor accessor,
-        IDataProtectionProvider dataProtection)
+        IDataProtectionProvider dataProtection
+    )
     {
         var value = configuration["DevelopmentUser:UserId"];
 
@@ -46,7 +47,8 @@ public class DevelopmentCurrentUser : ICurrentUser
         HttpContext context,
         IAntiforgery antiforgery,
         IDataProtectionProvider dataProtection,
-        AppDbContext db)
+        AppDbContext db
+    )
     {
         if (!context.Request.HasFormContentType)
             return Results.BadRequest();
@@ -61,22 +63,40 @@ public class DevelopmentCurrentUser : ICurrentUser
         }
 
         var form = await context.Request.ReadFormAsync(context.RequestAborted);
-        if (!Guid.TryParse(form["userId"], out var userId)
-            || !await db.Users.AnyAsync(user => user.Id == userId && user.IsActive, context.RequestAborted))
+        if (
+            !Guid.TryParse(form["userId"], out var userId)
+            || !await db.Users.AnyAsync(
+                user => user.Id == userId && user.IsActive,
+                context.RequestAborted
+            )
+        )
             return Results.BadRequest();
 
         var cookie = dataProtection.CreateProtector(ProfileCookie).Protect(userId.ToString());
-        context.Response.Cookies.Append(ProfileCookie, cookie, new CookieOptions
-        {
-            HttpOnly = true,
-            Secure = context.Request.IsHttps,
-            SameSite = SameSiteMode.Strict,
-            Path = context.Request.PathBase.HasValue ? context.Request.PathBase.Value : "/",
-        });
+        context.Response.Cookies.Append(
+            ProfileCookie,
+            cookie,
+            new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = context.Request.IsHttps,
+                SameSite = SameSiteMode.Strict,
+                Path = context.Request.PathBase.HasValue ? context.Request.PathBase.Value : "/",
+            }
+        );
 
         var redirectUrl = $"{context.Request.PathBase}/";
-        if (context.Request.GetTypedHeaders().Accept?.Any(header =>
-            string.Equals(header.MediaType.Value, "application/json", StringComparison.OrdinalIgnoreCase)) == true)
+        if (
+            context
+                .Request.GetTypedHeaders()
+                .Accept?.Any(header =>
+                    string.Equals(
+                        header.MediaType.Value,
+                        "application/json",
+                        StringComparison.OrdinalIgnoreCase
+                    )
+                ) == true
+        )
             return Results.Json(new { redirectUrl, userId });
 
         return Results.LocalRedirect(redirectUrl);

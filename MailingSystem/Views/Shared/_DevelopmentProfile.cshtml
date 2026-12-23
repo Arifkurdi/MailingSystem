@@ -1,5 +1,5 @@
 @using MailingSystem.Core.Interfaces
-@using MailingSystem.Infrastructure.Data
+@using MailingSystem.Infrastructure.Persistence
 @using Microsoft.EntityFrameworkCore
 @inject AppDbContext Database
 @inject ICurrentUser CurrentUser
@@ -14,13 +14,12 @@
 }
 
 <div class="profile-switch">
-    <form asp-route="SwitchDevelopmentUser" method="post"
-          data-profile-switch data-active-user="@CurrentUser.UserId"
+    <form asp-route="SwitchDevelopmentUser" method="post" data-profile-switch data-active-user="@CurrentUser.UserId"
           data-progress="@Localizer["DevelopmentProfileSwitching"]"
           data-error="@Localizer["DevelopmentProfileSwitchFailed"]">
         <button type="button" class="profile-trigger btn btn-sm btn-outline-secondary" id="profile-trigger"
-                aria-labelledby="profile-label profile-name" aria-describedby="profile-hint"
-                aria-haspopup="listbox" aria-controls="profile-choices" aria-expanded="false">
+                aria-labelledby="profile-label profile-name" aria-describedby="profile-hint" aria-haspopup="listbox"
+                aria-controls="profile-choices" aria-expanded="false">
             <span id="profile-label">@Localizer["DevelopmentProfile"]</span>
             <span class="profile-chevron" aria-hidden="true"></span>
         </button>

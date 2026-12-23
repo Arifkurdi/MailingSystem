@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MailingSystem\MailingSystem.csproj" />
+    <ProjectReference Include="..\MailingSystem.Infrasturcture\MailingSystem.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>

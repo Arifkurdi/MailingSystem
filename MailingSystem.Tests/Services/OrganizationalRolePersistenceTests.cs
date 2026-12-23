@@ -1,7 +1,7 @@
 using MailingSystem.Core.Constants;
 using MailingSystem.Core.Entities;
 using MailingSystem.Core.Enums;
-using MailingSystem.Infrastructure.Data;
+using MailingSystem.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -30,18 +30,28 @@ public class OrganizationalRolePersistenceTests : IAsyncLifetime
             OrganizationalUnit = new OrganizationalUnit { Name = "Finance" },
             UserRoles =
             {
-                new UserRole { Role = new Role { Name = "Manager", Code = " manager " } },
-                new UserRole { Role = new Role { Name = "Accountant", Code = "accountant" } },
+                new UserRole
+                {
+                    Role = new Role { Name = "Manager", Code = " manager " },
+                },
+                new UserRole
+                {
+                    Role = new Role { Name = "Accountant", Code = "accountant" },
+                },
             },
         };
         db.Users.Add(user);
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
 
-        Assert.Equal(new[] { "ACCOUNTANT", "MANAGER" }, await db.UserRoles
-            .Where(membership => membership.UserId == user.Id)
-            .OrderBy(membership => membership.Role.Code)
-            .Select(membership => membership.Role.Code).ToListAsync());
+        Assert.Equal(
+            new[] { "ACCOUNTANT", "MANAGER" },
+            await db
+                .UserRoles.Where(membership => membership.UserId == user.Id)
+                .OrderBy(membership => membership.Role.Code)
+                .Select(membership => membership.Role.Code)
+                .ToListAsync()
+        );
 
         db.Users.Remove(await db.Users.SingleAsync());
         await db.SaveChangesAsync();
@@ -97,11 +107,18 @@ public class OrganizationalRolePersistenceTests : IAsyncLifetime
 
         Assert.Equal(manager.Id, (await db.Users.SingleAsync()).Id);
         Assert.Equal(6, await db.Roles.CountAsync());
-        Assert.Equal("Existing label", (await db.Roles.SingleAsync(role => role.Id == existingRole.Id)).Name);
-        Assert.Equal(new[] { "ACCOUNTANT", "MANAGER" }, await db.UserRoles
-            .Where(membership => membership.UserId == manager.Id)
-            .OrderBy(membership => membership.Role.Code)
-            .Select(membership => membership.Role.Code).ToListAsync());
+        Assert.Equal(
+            "Existing label",
+            (await db.Roles.SingleAsync(role => role.Id == existingRole.Id)).Name
+        );
+        Assert.Equal(
+            new[] { "ACCOUNTANT", "MANAGER" },
+            await db
+                .UserRoles.Where(membership => membership.UserId == manager.Id)
+                .OrderBy(membership => membership.Role.Code)
+                .Select(membership => membership.Role.Code)
+                .ToListAsync()
+        );
         Assert.Equal(2, await db.UserRoles.CountAsync());
     }
 
@@ -117,15 +134,22 @@ public class OrganizationalRolePersistenceTests : IAsyncLifetime
             CreatedById = manager.Id,
             Status = WorkflowVersionStatus.Published,
             BpmnXml = "<definitions><process><userTask id=\"review\" /></process></definitions>",
-            WorkflowDefinition = new WorkflowDefinition { Name = "Existing workflow", CreatedById = manager.Id },
+            WorkflowDefinition = new WorkflowDefinition
+            {
+                Name = "Existing workflow",
+                CreatedById = manager.Id,
+            },
         };
         db.AddRange(manager, mail, version.WorkflowDefinition);
         await db.SaveChangesAsync();
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"""
             INSERT INTO WorkflowVersions (Id, WorkflowDefinitionId, VersionNumber, BpmnXml, Status, CreatedById, CreatedAt, Version)
-            VALUES ({version.Id}, {version.WorkflowDefinition.Id}, 1, {version.BpmnXml}, {(int)version.Status},
+            VALUES ({version.Id}, {version.WorkflowDefinition.Id}, 1, {version.BpmnXml}, {(int)
+                version.Status},
                     {manager.Id}, {version.CreatedAt}, {version.Version});
-            """);
+            """
+        );
         db.ChangeTracker.Clear();
 
         await db.GetService<IMigrator>().MigrateAsync(OrganizationalRolesMigration);
@@ -149,16 +173,20 @@ public class OrganizationalRolePersistenceTests : IAsyncLifetime
         return db;
     }
 
-    private static User FinanceManager() => new()
-    {
-        FullName = "Finance manager",
-        Email = "finance.manager@example.com",
-        OrganizationalUnit = new OrganizationalUnit { Name = "Finance" },
-    };
+    private static User FinanceManager() =>
+        new()
+        {
+            FullName = "Finance manager",
+            Email = "finance.manager@example.com",
+            OrganizationalUnit = new OrganizationalUnit { Name = "Finance" },
+        };
 
     private static async Task AssertConstraintAsync(AppDbContext db, int expectedCode)
     {
         var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
-        Assert.Equal(expectedCode, Assert.IsType<SqliteException>(error.InnerException).SqliteExtendedErrorCode);
+        Assert.Equal(
+            expectedCode,
+            Assert.IsType<SqliteException>(error.InnerException).SqliteExtendedErrorCode
+        );
     }
 }

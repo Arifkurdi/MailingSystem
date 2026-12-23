@@ -11,7 +11,10 @@ public interface IUserService
     Task<UserDto?> GetActiveByIdAsync(Guid id, Guid? departmentId = null, Guid? roleId = null);
 
     Task<IReadOnlyList<UserDto>> SearchAsync(
-        string? searchTerm, Guid? departmentId = null, Guid? roleId = null);
+        string? searchTerm,
+        Guid? departmentId = null,
+        Guid? roleId = null
+    );
 
     Task<IReadOnlyList<UserDto>> GetByOrganizationalUnitAsync(Guid unitId);
 }

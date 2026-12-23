@@ -3,8 +3,10 @@ using MailingSystem.Core.Constants;
 using MailingSystem.Core.DTOs;
 using MailingSystem.Core.Entities;
 using MailingSystem.Core.Enums;
-using MailingSystem.Infrastructure.Data;
-using MailingSystem.Infrastructure.Workflows;
+using MailingSystem.Infrastructure.Persistence;
+using MailingSystem.Infrastructure.Workflows.Execution;
+using MailingSystem.Infrastructure.Workflows.Parsing;
+using MailingSystem.Infrastructure.Workflows.Validation;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,7 +21,9 @@ public class WorkflowEngineTests : IAsyncLifetime
         Path.Combine(AppContext.BaseDirectory, "Fixtures", "resignation-workflow.bpmn")
     );
 
-    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("workflow-engine-");
+    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory(
+        "workflow-engine-"
+    );
     private readonly Guid _sender = Guid.NewGuid();
     private readonly Guid _hr = Guid.NewGuid();
     private readonly Guid _secondHr = Guid.NewGuid();
@@ -37,37 +41,53 @@ public class WorkflowEngineTests : IAsyncLifetime
         var administration = new OrganizationalUnit { Name = "Administration" };
         var child = new OrganizationalUnit { Name = "HR Operations", ParentId = HrUnit };
         db.OrganizationalUnits.AddRange(
-            administration, child,
+            administration,
+            child,
             new OrganizationalUnit { Id = HrUnit, Name = "HR" },
             new OrganizationalUnit { Id = ItUnit, Name = "IT" },
             new OrganizationalUnit { Id = FinanceUnit, Name = "Finance" }
         );
         db.Users.AddRange(
-            Employee(_sender, administration.Id), Employee(_hr, HrUnit), Employee(_secondHr, HrUnit),
-            Employee(_inactiveHr, HrUnit, active: false), Employee(_childMember, child.Id),
-            Employee(_it, ItUnit), Employee(_finance, FinanceUnit)
+            Employee(_sender, administration.Id),
+            Employee(_hr, HrUnit),
+            Employee(_secondHr, HrUnit),
+            Employee(_inactiveHr, HrUnit, active: false),
+            Employee(_childMember, child.Id),
+            Employee(_it, ItUnit),
+            Employee(_finance, FinanceUnit)
         );
         var manager = new Role { Name = "Manager", Code = RoleCodes.Manager };
-        db.UserRoles.AddRange(new[] { _hr, _secondHr, _inactiveHr, _childMember, _it, _finance }
-            .Select(id => new UserRole { UserId = id, Role = manager }));
-        db.Mails.Add(new Mail
-        {
-            Id = _mail,
-            SenderId = _sender,
-            Subject = "Resignation request",
-            SelectedWorkflowVersionId = _version,
-            Status = MailStatus.Sent,
-            SentAt = DateTime.UtcNow,
-        });
-        db.WorkflowVersions.Add(new WorkflowVersion
-        {
-            Id = _version,
-            BpmnXml = ResignationXml,
-            CreatedById = _sender,
-            Status = WorkflowVersionStatus.Published,
-            PublishedAt = DateTime.UtcNow,
-            WorkflowDefinition = new WorkflowDefinition { Name = "Resignation", CreatedById = _sender },
-        });
+        db.UserRoles.AddRange(
+            new[] { _hr, _secondHr, _inactiveHr, _childMember, _it, _finance }.Select(
+                id => new UserRole { UserId = id, Role = manager }
+            )
+        );
+        db.Mails.Add(
+            new Mail
+            {
+                Id = _mail,
+                SenderId = _sender,
+                Subject = "Resignation request",
+                SelectedWorkflowVersionId = _version,
+                Status = MailStatus.Sent,
+                SentAt = DateTime.UtcNow,
+            }
+        );
+        db.WorkflowVersions.Add(
+            new WorkflowVersion
+            {
+                Id = _version,
+                BpmnXml = ResignationXml,
+                CreatedById = _sender,
+                Status = WorkflowVersionStatus.Published,
+                PublishedAt = DateTime.UtcNow,
+                WorkflowDefinition = new WorkflowDefinition
+                {
+                    Name = "Resignation",
+                    CreatedById = _sender,
+                },
+            }
+        );
         await db.SaveChangesAsync();
     }
 
@@ -83,14 +103,33 @@ public class WorkflowEngineTests : IAsyncLifetime
         var started = await StartAsync();
         var hr = await AssertPendingAsync(started, "HRApproval", HrUnit);
         var originalVersion = (await ReadInstanceAsync()).Version;
-        var it = await AssertPendingAsync(await CompleteAsync(hr, _hr, comment: "  Reviewed  "), "ITApproval", ItUnit);
-        var finance = await AssertPendingAsync(await CompleteAsync(it, _it), "FinanceApproval", FinanceUnit);
+        var it = await AssertPendingAsync(
+            await CompleteAsync(hr, _hr, comment: "  Reviewed  "),
+            "ITApproval",
+            ItUnit
+        );
+        var finance = await AssertPendingAsync(
+            await CompleteAsync(it, _it),
+            "FinanceApproval",
+            FinanceUnit
+        );
         var result = await CompleteAsync(finance, _finance);
 
-        Assert.Equal(new WorkflowExecutionResult(started.InstanceId, WorkflowInstanceStatus.Completed, "ApprovedEnd", null), result);
+        Assert.Equal(
+            new WorkflowExecutionResult(
+                started.InstanceId,
+                WorkflowInstanceStatus.Completed,
+                "ApprovedEnd",
+                null
+            ),
+            result
+        );
         await using var db = OpenContext();
         var instance = await db.WorkflowInstances.SingleAsync();
-        Assert.Equal((_mail, _version, _sender), (instance.MailId, instance.WorkflowVersionId, instance.StartedById));
+        Assert.Equal(
+            (_mail, _version, _sender),
+            (instance.MailId, instance.WorkflowVersionId, instance.StartedById)
+        );
         Assert.NotEqual(originalVersion, instance.Version);
         Assert.NotNull(instance.CompletedAt);
         var tasks = await db.WorkflowTasks.ToListAsync();
@@ -107,19 +146,53 @@ public class WorkflowEngineTests : IAsyncLifetime
 
         var history = await db.WorkflowHistory.ToListAsync();
         Assert.All(history, entry => Assert.Equal(instance.Id, entry.WorkflowInstanceId));
-        Assert.Equal(_sender, Assert.Single(history, entry => entry.EventType == WorkflowEventType.InstanceStarted).PerformedById);
-        var expectedFlows = new[] { "Begin", "FinanceAccept", "HRAccept", "ITAccept", "ReviewFinance", "ReviewHR", "ReviewIT" };
-        Assert.Equal(expectedFlows, history.Where(entry => entry.EventType == WorkflowEventType.TransitionTaken)
-            .Select(entry => entry.BpmnElementId).Order(StringComparer.Ordinal));
-        var expectedActors = new Dictionary<Guid, Guid> { [hr.Id] = _hr, [it.Id] = _it, [finance.Id] = _finance };
-        var taskEvents = history.Where(entry => entry.EventType == WorkflowEventType.TaskCompleted).ToList();
+        Assert.Equal(
+            _sender,
+            Assert
+                .Single(history, entry => entry.EventType == WorkflowEventType.InstanceStarted)
+                .PerformedById
+        );
+        var expectedFlows = new[]
+        {
+            "Begin",
+            "FinanceAccept",
+            "HRAccept",
+            "ITAccept",
+            "ReviewFinance",
+            "ReviewHR",
+            "ReviewIT",
+        };
+        Assert.Equal(
+            expectedFlows,
+            history
+                .Where(entry => entry.EventType == WorkflowEventType.TransitionTaken)
+                .Select(entry => entry.BpmnElementId)
+                .Order(StringComparer.Ordinal)
+        );
+        var expectedActors = new Dictionary<Guid, Guid>
+        {
+            [hr.Id] = _hr,
+            [it.Id] = _it,
+            [finance.Id] = _finance,
+        };
+        var taskEvents = history
+            .Where(entry => entry.EventType == WorkflowEventType.TaskCompleted)
+            .ToList();
         Assert.Equal(3, taskEvents.Count);
         foreach (var entry in taskEvents)
         {
             Assert.Equal(expectedActors[entry.WorkflowTaskId!.Value], entry.PerformedById);
-            Assert.Equal(entry.BpmnElementId, tasks.Single(task => task.Id == entry.WorkflowTaskId).BpmnElementId);
+            Assert.Equal(
+                entry.BpmnElementId,
+                tasks.Single(task => task.Id == entry.WorkflowTaskId).BpmnElementId
+            );
         }
-        Assert.Equal("ApprovedEnd", Assert.Single(history, entry => entry.EventType == WorkflowEventType.InstanceCompleted).BpmnElementId);
+        Assert.Equal(
+            "ApprovedEnd",
+            Assert
+                .Single(history, entry => entry.EventType == WorkflowEventType.InstanceCompleted)
+                .BpmnElementId
+        );
         Assert.Equal(8, history.Count(entry => entry.EventType == WorkflowEventType.NodeEntered));
         Assert.Equal(3, history.Count(entry => entry.EventType == WorkflowEventType.TaskCreated));
     }
@@ -127,7 +200,11 @@ public class WorkflowEngineTests : IAsyncLifetime
     [Theory]
     [InlineData(false, "HRDecline", 1)]
     [InlineData(true, "FinanceDecline", 3)]
-    public async Task RejectionTakesTheConfiguredBranch(bool rejectFinalTask, string flowId, int taskCount)
+    public async Task RejectionTakesTheConfiguredBranch(
+        bool rejectFinalTask,
+        string flowId,
+        int taskCount
+    )
     {
         var started = await StartAsync();
         var task = await ReadTaskAsync(started.PendingTaskId!.Value);
@@ -138,23 +215,48 @@ public class WorkflowEngineTests : IAsyncLifetime
             task = await ReadTaskAsync(finance.PendingTaskId!.Value);
         }
 
-        var result = await CompleteAsync(task, rejectFinalTask ? _finance : _hr, WorkflowTaskOutcome.Rejected);
+        var result = await CompleteAsync(
+            task,
+            rejectFinalTask ? _finance : _hr,
+            WorkflowTaskOutcome.Rejected
+        );
 
-        Assert.Equal(new WorkflowExecutionResult(started.InstanceId, WorkflowInstanceStatus.Rejected, "RejectedEnd", null), result);
+        Assert.Equal(
+            new WorkflowExecutionResult(
+                started.InstanceId,
+                WorkflowInstanceStatus.Rejected,
+                "RejectedEnd",
+                null
+            ),
+            result
+        );
         await using var db = OpenContext();
         Assert.Equal(taskCount, await db.WorkflowTasks.CountAsync());
-        Assert.False(await db.WorkflowTasks.AnyAsync(item => item.Status == WorkflowTaskStatus.Pending));
+        Assert.False(
+            await db.WorkflowTasks.AnyAsync(item => item.Status == WorkflowTaskStatus.Pending)
+        );
         Assert.NotNull((await db.WorkflowInstances.SingleAsync()).CompletedAt);
-        Assert.True(await db.WorkflowHistory.AnyAsync(entry =>
-            entry.EventType == WorkflowEventType.TransitionTaken && entry.BpmnElementId == flowId));
-        Assert.True(await db.WorkflowHistory.AnyAsync(entry => entry.EventType == WorkflowEventType.InstanceRejected));
+        Assert.True(
+            await db.WorkflowHistory.AnyAsync(entry =>
+                entry.EventType == WorkflowEventType.TransitionTaken
+                && entry.BpmnElementId == flowId
+            )
+        );
+        Assert.True(
+            await db.WorkflowHistory.AnyAsync(entry =>
+                entry.EventType == WorkflowEventType.InstanceRejected
+            )
+        );
     }
 
     [Theory]
     [InlineData(WorkflowVersionStatus.Draft, true)]
     [InlineData(WorkflowVersionStatus.Superseded, true)]
     [InlineData(WorkflowVersionStatus.Published, false)]
-    public async Task StartRejectsUnavailableWorkflowVersions(WorkflowVersionStatus status, bool active)
+    public async Task StartRejectsUnavailableWorkflowVersions(
+        WorkflowVersionStatus status,
+        bool active
+    )
     {
         await UpdateVersionAsync(version =>
         {
@@ -201,18 +303,22 @@ public class WorkflowEngineTests : IAsyncLifetime
         var started = await StartAsync();
         await using (var db = OpenContext())
         {
-            var version = await db.WorkflowVersions.Include(item => item.WorkflowDefinition).SingleAsync();
+            var version = await db
+                .WorkflowVersions.Include(item => item.WorkflowDefinition)
+                .SingleAsync();
             version.Status = WorkflowVersionStatus.Superseded;
             version.WorkflowDefinition.IsActive = false;
             await db.SaveChangesAsync();
-            db.WorkflowVersions.Add(new WorkflowVersion
-            {
-                WorkflowDefinitionId = version.WorkflowDefinitionId,
-                VersionNumber = 2,
-                Status = WorkflowVersionStatus.Published,
-                BpmnXml = BpmnTestDiagrams.Sequential(_finance),
-                CreatedById = _sender,
-            });
+            db.WorkflowVersions.Add(
+                new WorkflowVersion
+                {
+                    WorkflowDefinitionId = version.WorkflowDefinitionId,
+                    VersionNumber = 2,
+                    Status = WorkflowVersionStatus.Published,
+                    BpmnXml = BpmnTestDiagrams.Sequential(_finance),
+                    CreatedById = _sender,
+                }
+            );
             await db.SaveChangesAsync();
         }
 
@@ -237,14 +343,18 @@ public class WorkflowEngineTests : IAsyncLifetime
     [Fact]
     public async Task CompletionOnlyTaskUsesExplicitEndOutcomeAndCanTraverseAnUnconditionalGateway()
     {
-        var xml = BpmnTestDiagrams.Sequential(_hr)
+        var xml = BpmnTestDiagrams
+            .Sequential(_hr)
             .Replace("targetRef=\"end\"", "targetRef=\"merge\"")
             .Replace("outcome=\"approved\"", "outcome=\"rejected\"")
-            .Replace("</process>", """
+            .Replace(
+                "</process>",
+                """
                 <exclusiveGateway id="merge" />
                 <sequenceFlow id="finish" sourceRef="merge" targetRef="end" />
                 </process>
-                """);
+                """
+            );
         await UpdateVersionAsync(version => version.BpmnXml = xml);
         var started = await StartAsync();
         var task = await ReadTaskAsync(started.PendingTaskId!.Value);
@@ -252,12 +362,22 @@ public class WorkflowEngineTests : IAsyncLifetime
         Assert.Null(task.AssignedUnitId);
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => CompleteAsync(task, _secondHr));
-        await Assert.ThrowsAsync<ValidationException>(() => CompleteAsync(task, _hr, WorkflowTaskOutcome.Rejected));
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            CompleteAsync(task, _hr, WorkflowTaskOutcome.Rejected)
+        );
         await SetEmployeeAsync(_hr, employee => employee.OrganizationalUnitId = ItUnit);
 
         var result = await CompleteAsync(task, _hr);
 
-        Assert.Equal(new WorkflowExecutionResult(started.InstanceId, WorkflowInstanceStatus.Rejected, "end", null), result);
+        Assert.Equal(
+            new WorkflowExecutionResult(
+                started.InstanceId,
+                WorkflowInstanceStatus.Rejected,
+                "end",
+                null
+            ),
+            result
+        );
         Assert.Equal(WorkflowTaskOutcome.Approved, (await ReadTaskAsync(task.Id)).Outcome);
     }
 
@@ -265,9 +385,15 @@ public class WorkflowEngineTests : IAsyncLifetime
     public async Task CompletionRejectsInvalidInputsAndRepeatedDecisions()
     {
         var task = await ReadTaskAsync((await StartAsync()).PendingTaskId!.Value);
-        await Assert.ThrowsAsync<ValidationException>(() => CompleteAsync(task, _hr, (WorkflowTaskOutcome)42));
-        await Assert.ThrowsAsync<ValidationException>(() => CompleteAsync(task, _hr, comment: new string('x', 2001)));
-        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => CompleteAsync(task, _hr, version: Guid.NewGuid()));
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            CompleteAsync(task, _hr, (WorkflowTaskOutcome)42)
+        );
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            CompleteAsync(task, _hr, comment: new string('x', 2001))
+        );
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() =>
+            CompleteAsync(task, _hr, version: Guid.NewGuid())
+        );
 
         await CompleteAsync(task, _hr);
 
@@ -279,14 +405,18 @@ public class WorkflowEngineTests : IAsyncLifetime
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task UnavailableSuccessorAssignmentRollsBackAndCanBeRetried(bool assignSpecificEmployee)
+    public async Task UnavailableSuccessorAssignmentRollsBackAndCanBeRetried(
+        bool assignSpecificEmployee
+    )
     {
         if (assignSpecificEmployee)
         {
-            await UpdateVersionAsync(version => version.BpmnXml = ResignationXml.Replace(
-                $"""assignmentType="department" assignedDepartment="{ItUnit:D}" />""",
-                $"""assignmentType="user" assignedUser="{_it:D}" />"""
-            ));
+            await UpdateVersionAsync(version =>
+                version.BpmnXml = ResignationXml.Replace(
+                    $"""assignmentType="department" assignedDepartment="{ItUnit:D}" />""",
+                    $"""assignmentType="user" assignedUser="{_it:D}" />"""
+                )
+            );
         }
 
         var started = await StartAsync();
@@ -296,7 +426,10 @@ public class WorkflowEngineTests : IAsyncLifetime
 
         var error = await Assert.ThrowsAsync<ValidationException>(() => CompleteAsync(task, _hr));
 
-        Assert.Contains(assignSpecificEmployee ? "employee is unavailable" : "no eligible employees", error.Message);
+        Assert.Contains(
+            assignSpecificEmployee ? "employee is unavailable" : "no eligible employees",
+            error.Message
+        );
         await AssertRolledBackAsync(task, instanceVersion);
         await SetEmployeeAsync(_it, employee => employee.IsActive = true);
         var resumed = await CompleteAsync(task, _hr);
@@ -315,14 +448,19 @@ public class WorkflowEngineTests : IAsyncLifetime
             db.UserRoles.Add(new UserRole { UserId = _it, Role = role });
             await db.SaveChangesAsync();
         }
-        await UpdateVersionAsync(version => version.BpmnXml = ResignationXml.Replace(
-            $"""assignmentType="department" assignedDepartment="{ItUnit:D}" />""",
-            $"""assignmentType="role" assignedDepartment="{ItUnit:D}" assignedRole="{role.Id}" />"""));
+        await UpdateVersionAsync(version =>
+            version.BpmnXml = ResignationXml.Replace(
+                $"""assignmentType="department" assignedDepartment="{ItUnit:D}" />""",
+                $"""assignmentType="role" assignedDepartment="{ItUnit:D}" assignedRole="{role.Id}" />"""
+            )
+        );
         var task = await ReadTaskAsync((await StartAsync()).PendingTaskId!.Value);
         var instance = await ReadInstanceAsync();
         await using (var db = OpenContext())
         {
-            db.UserRoles.Remove(await db.UserRoles.SingleAsync(membership => membership.RoleId == role.Id));
+            db.UserRoles.Remove(
+                await db.UserRoles.SingleAsync(membership => membership.RoleId == role.Id)
+            );
             await db.SaveChangesAsync();
         }
         await Assert.ThrowsAsync<ValidationException>(() => CompleteAsync(task, _hr));
@@ -345,21 +483,42 @@ public class WorkflowEngineTests : IAsyncLifetime
         var role = new Role { Name = "Auditor", Code = "AUDITOR" };
         await using (var db = OpenContext())
         {
-            db.UserRoles.AddRange(new[] { _hr, _secondHr }.Select(id => new UserRole { UserId = id, Role = role }));
+            db.UserRoles.AddRange(
+                new[] { _hr, _secondHr }.Select(id => new UserRole { UserId = id, Role = role })
+            );
             await db.SaveChangesAsync();
         }
-        await UpdateVersionAsync(version => version.BpmnXml = ResignationXml.Replace(
-            $"""assignmentType="department" assignedDepartment="{HrUnit:D}" />""",
-            $"""assignmentType="role" assignedDepartment="{HrUnit:D}" assignedRole="{role.Id}" />"""));
+        await UpdateVersionAsync(version =>
+            version.BpmnXml = ResignationXml.Replace(
+                $"""assignmentType="department" assignedDepartment="{HrUnit:D}" />""",
+                $"""assignmentType="role" assignedDepartment="{HrUnit:D}" assignedRole="{role.Id}" />"""
+            )
+        );
         var task = await ReadTaskAsync((await StartAsync()).PendingTaskId!.Value);
 
-        var attempts = await RaceAsync(() => CompleteAsync(task, _hr), () => CompleteAsync(task, _secondHr));
+        var attempts = await RaceAsync(
+            () => CompleteAsync(task, _hr),
+            () => CompleteAsync(task, _secondHr)
+        );
 
         Assert.Single(attempts, error => error is null);
-        Assert.IsType<DbUpdateConcurrencyException>(Assert.Single(attempts, error => error is not null));
+        Assert.IsType<DbUpdateConcurrencyException>(
+            Assert.Single(attempts, error => error is not null)
+        );
         await using var verify = OpenContext();
-        Assert.Single(await verify.WorkflowHistory.Where(entry => entry.EventType == WorkflowEventType.TaskCompleted).ToListAsync());
-        Assert.Equal("ITApproval", (await verify.WorkflowTasks.SingleAsync(item => item.Status == WorkflowTaskStatus.Pending)).BpmnElementId);
+        Assert.Single(
+            await verify
+                .WorkflowHistory.Where(entry => entry.EventType == WorkflowEventType.TaskCompleted)
+                .ToListAsync()
+        );
+        Assert.Equal(
+            "ITApproval",
+            (
+                await verify.WorkflowTasks.SingleAsync(item =>
+                    item.Status == WorkflowTaskStatus.Pending
+                )
+            ).BpmnElementId
+        );
     }
 
     [Fact]
@@ -368,13 +527,15 @@ public class WorkflowEngineTests : IAsyncLifetime
         var task = await ReadTaskAsync((await StartAsync()).PendingTaskId!.Value);
         var instanceVersion = (await ReadInstanceAsync()).Version;
         await using var db = OpenContext();
-        await db.Database.ExecuteSqlRawAsync("""
+        await db.Database.ExecuteSqlRawAsync(
+            """
             CREATE TRIGGER fail_successor BEFORE INSERT ON WorkflowTasks
             WHEN NEW.BpmnElementId = 'ITApproval'
             BEGIN
                 SELECT RAISE(ABORT, 'forced successor insert failure');
             END;
-            """);
+            """
+        );
 
         var error = await Assert.ThrowsAsync<DbUpdateException>(() => CompleteAsync(task, _hr));
 
@@ -391,8 +552,15 @@ public class WorkflowEngineTests : IAsyncLifetime
 
         Assert.Single(failures, failure => failure is null);
         var loser = Assert.Single(failures, failure => failure is not null);
-        Assert.True(loser is DbUpdateConcurrencyException ||
-            loser is ValidationException { Message: "This correspondence already has a workflow." }, loser!.ToString());
+        Assert.True(
+            loser is DbUpdateConcurrencyException
+                || loser
+                    is ValidationException
+                    {
+                        Message: "This correspondence already has a workflow."
+                    },
+            loser!.ToString()
+        );
         await Assert.ThrowsAsync<ValidationException>(() => StartAsync());
         await using var db = OpenContext();
         Assert.Equal(1, await db.WorkflowInstances.CountAsync());
@@ -403,13 +571,20 @@ public class WorkflowEngineTests : IAsyncLifetime
     [Theory]
     [InlineData(WorkflowTaskOutcome.Approved)]
     [InlineData(WorkflowTaskOutcome.Rejected)]
-    public async Task ConcurrentDecisionsCommitOnlyOneOutcomeAndItsBranch(WorkflowTaskOutcome otherOutcome)
+    public async Task ConcurrentDecisionsCommitOnlyOneOutcomeAndItsBranch(
+        WorkflowTaskOutcome otherOutcome
+    )
     {
         var task = await ReadTaskAsync((await StartAsync()).PendingTaskId!.Value);
-        var failures = await RaceAsync(() => CompleteAsync(task, _hr), () => CompleteAsync(task, _secondHr, otherOutcome));
+        var failures = await RaceAsync(
+            () => CompleteAsync(task, _hr),
+            () => CompleteAsync(task, _secondHr, otherOutcome)
+        );
 
         Assert.Single(failures, failure => failure is null);
-        Assert.IsType<DbUpdateConcurrencyException>(Assert.Single(failures, failure => failure is not null));
+        Assert.IsType<DbUpdateConcurrencyException>(
+            Assert.Single(failures, failure => failure is not null)
+        );
         await using var db = OpenContext();
         var winner = await db.WorkflowTasks.SingleAsync(item => item.Id == task.Id);
         var instance = await db.WorkflowInstances.SingleAsync();
@@ -419,17 +594,33 @@ public class WorkflowEngineTests : IAsyncLifetime
             Assert.Equal("RejectedEnd", instance.CurrentNodeId);
             Assert.Single(await db.WorkflowTasks.ToListAsync());
             Assert.Equal(_secondHr, winner.CompletedById);
-            Assert.Single(await db.Notifications.Where(item => item.Type == NotificationType.WorkflowCancelled).ToListAsync());
+            Assert.Single(
+                await db
+                    .Notifications.Where(item => item.Type == NotificationType.WorkflowCancelled)
+                    .ToListAsync()
+            );
         }
         else
         {
             Assert.Equal(WorkflowInstanceStatus.Waiting, instance.Status);
             Assert.Equal(2, await db.WorkflowTasks.CountAsync());
-            var successor = await db.WorkflowTasks.SingleAsync(item => item.Status == WorkflowTaskStatus.Pending);
+            var successor = await db.WorkflowTasks.SingleAsync(item =>
+                item.Status == WorkflowTaskStatus.Pending
+            );
             Assert.Equal("ITApproval", successor.BpmnElementId);
-            Assert.Equal(_it, (await db.Notifications.SingleAsync(item => item.WorkflowTaskId == successor.Id)).UserId);
+            Assert.Equal(
+                _it,
+                (
+                    await db.Notifications.SingleAsync(item => item.WorkflowTaskId == successor.Id)
+                ).UserId
+            );
         }
-        Assert.Equal(1, await db.WorkflowHistory.CountAsync(item => item.EventType == WorkflowEventType.TaskCompleted));
+        Assert.Equal(
+            1,
+            await db.WorkflowHistory.CountAsync(item =>
+                item.EventType == WorkflowEventType.TaskCompleted
+            )
+        );
     }
 
     [Fact]
@@ -438,22 +629,28 @@ public class WorkflowEngineTests : IAsyncLifetime
         await using var db = OpenContext();
         await using (await db.Database.BeginTransactionAsync())
         {
-            var error = await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => StartAsync(timeout: 1));
-            Assert.Contains(Assert.IsType<SqliteException>(error.InnerException).SqliteErrorCode, new[] { 5, 6 });
+            var error = await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() =>
+                StartAsync(timeout: 1)
+            );
+            Assert.Contains(
+                Assert.IsType<SqliteException>(error.InnerException).SqliteErrorCode,
+                new[] { 5, 6 }
+            );
         }
 
         await AssertNoExecutionAsync();
         await AssertPendingAsync(await StartAsync(), "HRApproval", HrUnit);
     }
 
-    private static User Employee(Guid id, Guid unit, bool active = true) => new()
-    {
-        Id = id,
-        FullName = "Employee",
-        Email = $"{id:N}@example.test",
-        OrganizationalUnitId = unit,
-        IsActive = active,
-    };
+    private static User Employee(Guid id, Guid unit, bool active = true) =>
+        new()
+        {
+            Id = id,
+            FullName = "Employee",
+            Email = $"{id:N}@example.test",
+            OrganizationalUnitId = unit,
+            IsActive = active,
+        };
 
     private AppDbContext OpenContext(int timeout = 10)
     {
@@ -464,37 +661,57 @@ public class WorkflowEngineTests : IAsyncLifetime
             Pooling = false,
             DefaultTimeout = timeout,
         };
-        return new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection.ToString()).Options);
+        return new(
+            new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection.ToString()).Options
+        );
     }
 
-    private static WorkflowEngine Engine(AppDbContext db) => new(db, new BpmnParser(new BpmnValidator()));
+    private static WorkflowEngine Engine(AppDbContext db) =>
+        new(db, new BpmnParser(new BpmnValidator()));
 
     private async Task<WorkflowExecutionResult> StartAsync(
-        Guid? actor = null, Guid? mailId = null, Guid? versionId = null, int timeout = 10
+        Guid? actor = null,
+        Guid? mailId = null,
+        Guid? versionId = null,
+        int timeout = 10
     )
     {
         await using var db = OpenContext(timeout);
-        return await Engine(db).StartAsync(actor ?? _sender, new(mailId ?? _mail, versionId ?? _version));
+        return await Engine(db)
+            .StartAsync(actor ?? _sender, new(mailId ?? _mail, versionId ?? _version));
     }
 
     private async Task<WorkflowExecutionResult> CompleteAsync(
-        WorkflowTask task, Guid actor, WorkflowTaskOutcome outcome = WorkflowTaskOutcome.Approved,
-        string? comment = null, Guid? version = null
+        WorkflowTask task,
+        Guid actor,
+        WorkflowTaskOutcome outcome = WorkflowTaskOutcome.Approved,
+        string? comment = null,
+        Guid? version = null
     )
     {
         await using var db = OpenContext();
-        return await Engine(db).CompleteTaskAsync(task.Id, actor, new(outcome, comment, version ?? task.Version));
+        return await Engine(db)
+            .CompleteTaskAsync(task.Id, actor, new(outcome, comment, version ?? task.Version));
     }
 
-    private async Task<WorkflowTask> AssertPendingAsync(WorkflowExecutionResult result, string node, Guid unit)
+    private async Task<WorkflowTask> AssertPendingAsync(
+        WorkflowExecutionResult result,
+        string node,
+        Guid unit
+    )
     {
         Assert.Equal(WorkflowInstanceStatus.Waiting, result.Status);
         Assert.Equal(node, result.CurrentNodeId);
         await using var db = OpenContext();
         var instance = await db.WorkflowInstances.SingleAsync();
-        Assert.Equal((result.InstanceId, WorkflowInstanceStatus.Waiting, node), (instance.Id, instance.Status, instance.CurrentNodeId));
+        Assert.Equal(
+            (result.InstanceId, WorkflowInstanceStatus.Waiting, node),
+            (instance.Id, instance.Status, instance.CurrentNodeId)
+        );
         Assert.Null(instance.CompletedAt);
-        var pending = await db.WorkflowTasks.SingleAsync(task => task.Status == WorkflowTaskStatus.Pending);
+        var pending = await db.WorkflowTasks.SingleAsync(task =>
+            task.Status == WorkflowTaskStatus.Pending
+        );
         Assert.Equal(result.PendingTaskId, pending.Id);
         Assert.Equal(result.InstanceId, pending.WorkflowInstanceId);
         Assert.Equal(node, pending.BpmnElementId);
@@ -517,15 +734,24 @@ public class WorkflowEngineTests : IAsyncLifetime
         await using var db = OpenContext();
         var task = await db.WorkflowTasks.SingleAsync();
         var instance = await db.WorkflowInstances.SingleAsync();
-        Assert.Equal((previous.Id, previous.Version, WorkflowTaskStatus.Pending), (task.Id, task.Version, task.Status));
+        Assert.Equal(
+            (previous.Id, previous.Version, WorkflowTaskStatus.Pending),
+            (task.Id, task.Version, task.Status)
+        );
         Assert.Null(task.Outcome);
         Assert.Null(task.CompletedById);
         Assert.Null(task.CompletedAt);
         Assert.Null(task.Comment);
-        Assert.Equal((instanceVersion, WorkflowInstanceStatus.Waiting, previous.BpmnElementId),
-            (instance.Version, instance.Status, instance.CurrentNodeId));
+        Assert.Equal(
+            (instanceVersion, WorkflowInstanceStatus.Waiting, previous.BpmnElementId),
+            (instance.Version, instance.Status, instance.CurrentNodeId)
+        );
         Assert.Equal(5, await db.WorkflowHistory.CountAsync());
-        Assert.False(await db.WorkflowHistory.AnyAsync(entry => entry.EventType == WorkflowEventType.TaskCompleted));
+        Assert.False(
+            await db.WorkflowHistory.AnyAsync(entry =>
+                entry.EventType == WorkflowEventType.TaskCompleted
+            )
+        );
     }
 
     private async Task<WorkflowTask> ReadTaskAsync(Guid id)
@@ -543,7 +769,9 @@ public class WorkflowEngineTests : IAsyncLifetime
     private async Task UpdateVersionAsync(Action<WorkflowVersion> update)
     {
         await using var db = OpenContext();
-        update(await db.WorkflowVersions.Include(version => version.WorkflowDefinition).SingleAsync());
+        update(
+            await db.WorkflowVersions.Include(version => version.WorkflowDefinition).SingleAsync()
+        );
         await db.SaveChangesAsync();
     }
 
@@ -558,14 +786,18 @@ public class WorkflowEngineTests : IAsyncLifetime
     {
         var ready = 0;
         var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var attempts = new[] { first, second }.Select(operation => Task.Run(async () =>
-        {
-            if (Interlocked.Increment(ref ready) == 2)
-                start.SetResult();
+        var attempts = new[] { first, second }
+            .Select(operation =>
+                Task.Run(async () =>
+                {
+                    if (Interlocked.Increment(ref ready) == 2)
+                        start.SetResult();
 
-            await start.Task;
-            return await Record.ExceptionAsync(operation);
-        })).ToArray();
+                    await start.Task;
+                    return await Record.ExceptionAsync(operation);
+                })
+            )
+            .ToArray();
         return await Task.WhenAll(attempts);
     }
 }

@@ -1,8 +1,12 @@
 using MailingSystem.Core.Entities;
 using MailingSystem.Core.Enums;
-using MailingSystem.Infrastructure.Data;
+using MailingSystem.Infrastructure.Persistence;
+using MailingSystem.Infrastructure.Persistence.Repositories;
 using MailingSystem.Infrastructure.Services;
 using MailingSystem.Infrastructure.Workflows;
+using MailingSystem.Infrastructure.Workflows.Execution;
+using MailingSystem.Infrastructure.Workflows.Parsing;
+using MailingSystem.Infrastructure.Workflows.Validation;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -31,26 +35,34 @@ public class WorkflowRuntimePersistenceTests : IAsyncLifetime
         await using var db = OpenContext();
         await db.GetService<IMigrator>().MigrateAsync(PreviousMigration);
 
-        db.Users.Add(new User
-        {
-            Id = _userId,
-            FullName = "Test employee",
-            Email = "runtime@example.test",
-            OrganizationalUnit = new OrganizationalUnit { Id = _unitId, Name = "HR" },
-        });
+        db.Users.Add(
+            new User
+            {
+                Id = _userId,
+                FullName = "Test employee",
+                Email = "runtime@example.test",
+                OrganizationalUnit = new OrganizationalUnit { Id = _unitId, Name = "HR" },
+            }
+        );
         var definition = new WorkflowDefinition { Name = "Resignation", CreatedById = _userId };
         db.WorkflowDefinitions.Add(definition);
         await db.SaveChangesAsync();
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"""
             INSERT INTO Mails (Id, Title, Subject, Body, SenderId, Status, CreatedAt, Version)
             VALUES ({_mailId}, '', 'Resignation request', 'Please review my request.',
                     {_userId}, {(int)MailStatus.Draft}, {DateTime.UtcNow}, {Guid.NewGuid()});
-            """);
+            """
+        );
         await db.Database.MigrateAsync();
-        db.WorkflowVersions.Add(new WorkflowVersion
-        {
-            Id = _workflowVersionId, WorkflowDefinitionId = definition.Id, CreatedById = _userId,
-        });
+        db.WorkflowVersions.Add(
+            new WorkflowVersion
+            {
+                Id = _workflowVersionId,
+                WorkflowDefinitionId = definition.Id,
+                CreatedById = _userId,
+            }
+        );
         await db.SaveChangesAsync();
     }
 
@@ -61,7 +73,11 @@ public class WorkflowRuntimePersistenceTests : IAsyncLifetime
     {
         await using var db = OpenContext();
         var engine = new WorkflowEngine(db, new BpmnParser(new BpmnValidator()));
-        var mail = await new MailService(db, engine).GetByIdAsync(_mailId, _userId);
+        var mail = await new MailService(
+            new MailRepository(db, new WorkflowTaskAccess(db)),
+            engine,
+            new NotificationService(new NotificationRepository(db, new WorkflowTaskAccess(db)))
+        ).GetByIdAsync(_mailId, _userId);
 
         Assert.NotNull(mail);
         Assert.Equal("Resignation request", mail.Subject);
@@ -75,10 +91,12 @@ public class WorkflowRuntimePersistenceTests : IAsyncLifetime
         await using var db = OpenContext();
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync(BeforeAssignmentRulesRemoval);
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"""
             UPDATE WorkflowVersions SET AssignmentSemanticsVersion = 1 WHERE Id = {_workflowVersionId};
             UPDATE Mails SET SelectedWorkflowVersionId = {_workflowVersionId} WHERE Id = {_mailId};
-            """);
+            """
+        );
         var instance = NewInstance();
         db.WorkflowInstances.Add(instance);
         await db.SaveChangesAsync();
@@ -98,13 +116,17 @@ public class WorkflowRuntimePersistenceTests : IAsyncLifetime
         await using var db = OpenContext();
         var colleague = new User
         {
-            FullName = "Delegate", Email = "delegate@example.test", OrganizationalUnitId = _unitId,
+            FullName = "Delegate",
+            Email = "delegate@example.test",
+            OrganizationalUnitId = _unitId,
         };
         db.Users.Add(colleague);
         await db.SaveChangesAsync();
         var delegation = new WorkflowTaskDelegation
         {
-            WorkflowTaskId = task.Id, DelegatedById = _userId, DelegatedToId = _userId,
+            WorkflowTaskId = task.Id,
+            DelegatedById = _userId,
+            DelegatedToId = _userId,
         };
         db.WorkflowTaskDelegations.Add(delegation);
         await AssertConstraintAsync(db, CheckViolation);
@@ -114,10 +136,14 @@ public class WorkflowRuntimePersistenceTests : IAsyncLifetime
         delegation.RevokedAt = null;
         await db.SaveChangesAsync();
 
-        db.WorkflowTaskDelegations.Add(new WorkflowTaskDelegation
-        {
-            WorkflowTaskId = task.Id, DelegatedById = colleague.Id, DelegatedToId = _userId,
-        });
+        db.WorkflowTaskDelegations.Add(
+            new WorkflowTaskDelegation
+            {
+                WorkflowTaskId = task.Id,
+                DelegatedById = colleague.Id,
+                DelegatedToId = _userId,
+            }
+        );
         await AssertConstraintAsync(db, UniqueViolation);
     }
 
@@ -205,7 +231,9 @@ public class WorkflowRuntimePersistenceTests : IAsyncLifetime
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task RoleAssignmentRequiresDepartmentAndRestrictsRoleDeletion(bool assignSpecificUser)
+    public async Task RoleAssignmentRequiresDepartmentAndRestrictsRoleDeletion(
+        bool assignSpecificUser
+    )
     {
         var instance = await CreateInstanceAsync();
         await using var db = OpenContext();
@@ -267,7 +295,10 @@ public class WorkflowRuntimePersistenceTests : IAsyncLifetime
 
         await using var read = OpenContext();
         var tasks = await read.WorkflowTasks.ToListAsync();
-        Assert.Equal(WorkflowTaskOutcome.Approved, Assert.Single(tasks, x => x.Status == WorkflowTaskStatus.Completed).Outcome);
+        Assert.Equal(
+            WorkflowTaskOutcome.Approved,
+            Assert.Single(tasks, x => x.Status == WorkflowTaskStatus.Completed).Outcome
+        );
         Assert.Equal(next.Id, Assert.Single(tasks, x => x.Status == WorkflowTaskStatus.Pending).Id);
     }
 
@@ -345,7 +376,8 @@ public class WorkflowRuntimePersistenceTests : IAsyncLifetime
         );
         await db.SaveChangesAsync();
 
-        var history = await db.WorkflowHistory.AsNoTracking()
+        var history = await db
+            .WorkflowHistory.AsNoTracking()
             .Where(x => x.WorkflowInstanceId == instance.Id)
             .ToListAsync();
         var automatic = Assert.Single(history, x => x.EventType == WorkflowEventType.NodeEntered);
@@ -361,7 +393,12 @@ public class WorkflowRuntimePersistenceTests : IAsyncLifetime
         new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options);
 
     private WorkflowInstance NewInstance() =>
-        new() { MailId = _mailId, WorkflowVersionId = _workflowVersionId, StartedById = _userId };
+        new()
+        {
+            MailId = _mailId,
+            WorkflowVersionId = _workflowVersionId,
+            StartedById = _userId,
+        };
 
     private async Task<WorkflowInstance> CreateInstanceAsync()
     {
@@ -402,6 +439,9 @@ public class WorkflowRuntimePersistenceTests : IAsyncLifetime
     private static async Task AssertConstraintAsync(AppDbContext db, int expectedCode)
     {
         var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
-        Assert.Equal(expectedCode, Assert.IsType<SqliteException>(error.InnerException).SqliteExtendedErrorCode);
+        Assert.Equal(
+            expectedCode,
+            Assert.IsType<SqliteException>(error.InnerException).SqliteExtendedErrorCode
+        );
     }
 }
